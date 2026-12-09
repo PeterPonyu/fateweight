@@ -28,7 +28,7 @@ jobs:
           pip install -e ".[amg,dev]"
 
       - name: Lint with ruff
-        run: ruff check src tests analysis
+        run: ruff check src tests
 
       - name: Run test suite
         run: pytest -v

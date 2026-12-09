@@ -14,7 +14,7 @@ import scipy.sparse as sp
 
 import fateweight as fw
 
-_COMPANION_CODE_DIR = Path(__file__).resolve().parents[2] / "code"
+_REFERENCE_CODE_DIR = Path(__file__).resolve().parents[2] / "code"
 
 
 def test_reweight_transition_matrix_properties():
@@ -54,18 +54,18 @@ def test_weighted_dpt_matches_scanpy_at_unit_weights():
     dpt_fw = fw.weighted_dpt(coords, tmp.obsp["connectivities"], start_mask, np.ones(adata.n_obs))
     np.testing.assert_allclose(dpt_fw, dpt_sc, atol=1e-5)
 
-    # Cross-check against companion e29_weighted_dpt.py when available locally
-    e29_path = _COMPANION_CODE_DIR / "e29_weighted_dpt.py"
-    if e29_path.exists():
-        if str(_COMPANION_CODE_DIR) not in sys.path:
-            sys.path.insert(0, str(_COMPANION_CODE_DIR))
-        spec = importlib.util.spec_from_file_location("_companion_e29", e29_path)
+    # Cross-check against local reference weighted-DPT script when available
+    ref_dpt_path = _REFERENCE_CODE_DIR / "e29_weighted_dpt.py"
+    if ref_dpt_path.exists():
+        if str(_REFERENCE_CODE_DIR) not in sys.path:
+            sys.path.insert(0, str(_REFERENCE_CODE_DIR))
+        spec = importlib.util.spec_from_file_location("_ref_weighted_dpt", ref_dpt_path)
         assert spec is not None and spec.loader is not None
-        e29 = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(e29)
+        ref_dpt = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ref_dpt)
         w = fw.inclusion_weights(adata.obs["state"], {"fate_A": 0.2})
         dpt_w_fw = fw.weighted_dpt(coords, tmp.obsp["connectivities"], start_mask, w)
-        dpt_w_ref = e29.dpt_weighted(coords, tmp.obsp["connectivities"], start_mask, w)
+        dpt_w_ref = ref_dpt.dpt_weighted(coords, tmp.obsp["connectivities"], start_mask, w)
         np.testing.assert_allclose(dpt_w_fw, dpt_w_ref, atol=1e-12)
 
 

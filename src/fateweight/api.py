@@ -103,11 +103,13 @@ def fate_probabilities(
     metric: str = "euclidean",
     exact: bool = True,
     min_neighbors: int | None = None,
+    affinity: Literal["binary", "soft_taper", "gaussian"] = "binary",
     symmetrize: Literal["or", "mutual", "none"] = "or",
+    max_candidate_neighbors: int = 256,
     solver: Literal["auto", "direct", "amg"] = "auto",
     amg_threshold: int = 50000,
-    tol: float = 1e-10,
-    maxiter: int = 500,
+    tol: float = 1e-12,
+    maxiter: int = 5000,
     random_state: int = 0,
     n_jobs: int = 1,
     key_added: str = "fateweight",
@@ -186,16 +188,23 @@ def fate_probabilities(
     min_neighbors
         Optional minimum distinct positive-distance neighbours kept per cell before
         symmetrization (default ``None``).
+    affinity
+        Edge-affinity kernel applied to weight-cut neighbour lists before multiplying
+        by ``m_j``: ``"binary"`` (default), ``"soft_taper"`` (fractional crossing edge
+        mass), or ``"gaussian"`` (smooth distance-weighted affinity).
     symmetrize
         Adjacency symmetrization rule: ``"or"`` (default), ``"mutual"``, or ``"none"``.
+    max_candidate_neighbors
+        Upper cap on the automatic candidate neighbour pool size ``k_query`` queried
+        when ``min(weights) < 1.0`` (default ``256``).
     solver
         Absorption linear solver: ``"auto"`` (default), ``"direct"``, or ``"amg"``.
     amg_threshold
         Transient-cell threshold at which ``solver="auto"`` uses AMG-CG (default ``50000``).
     tol
-        Relative convergence tolerance for AMG-CG (default ``1e-10``).
+        Relative convergence tolerance for AMG-CG (default ``1e-12``).
     maxiter
-        Maximum CG iterations per fate when using AMG (default ``500``).
+        Maximum CG iterations per fate when using AMG (default ``5000``).
     random_state
         Random seed for ARPACK SVD and approximate neighbour search (default ``0``).
     n_jobs
@@ -280,7 +289,9 @@ def fate_probabilities(
         metric=metric,
         exact=exact,
         min_neighbors=min_neighbors,
+        affinity=affinity,
         symmetrize=symmetrize,
+        max_candidate_neighbors=max_candidate_neighbors,
         random_state=random_state,
         n_jobs=n_jobs,
     )
@@ -329,7 +340,9 @@ def fate_probabilities(
             "metric": metric,
             "exact": bool(exact),
             "min_neighbors": min_neighbors,
+            "affinity": affinity,
             "symmetrize": symmetrize,
+            "max_candidate_neighbors": int(max_candidate_neighbors),
             "solver": solver,
             "amg_threshold": int(amg_threshold),
             "tol": float(tol),

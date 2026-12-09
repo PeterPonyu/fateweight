@@ -1,6 +1,6 @@
 # `fateweight` Complete Parameter Reference
 
-This reference documents every public function, return dataclass, and every positional and optional parameter in `fateweight` (`v1.0.0`), including types, default values, valid ranges, and exact mathematical behavior.
+This reference documents every public function, return dataclass, and every positional and optional parameter in `fateweight` (`v2.0.0`), including types, default values, valid ranges, and exact mathematical behavior.
 
 Defaults match the paper's locked algorithm: **50 weighted principal components** (`n_comps=50`), **15 nearest neighbours** (`n_neighbors=15`, exact search), **weight-cut neighbour lists** accumulating neighbour weights to `k - 1 = 14`, **binary OR symmetrization** (`symmetrize="or"`), and **weighted transitions** $W_{ij} = A_{ij} m_j$.
 
@@ -30,11 +30,13 @@ fate_probabilities(
     metric: str = "euclidean",
     exact: bool = True,
     min_neighbors: int | None = None,
+    affinity: Literal["binary", "soft_taper", "gaussian"] = "binary",
     symmetrize: Literal["or", "mutual", "none"] = "or",
+    max_candidate_neighbors: int = 256,
     solver: Literal["auto", "direct", "amg"] = "auto",
     amg_threshold: int = 50000,
-    tol: float = 1e-10,
-    maxiter: int = 500,
+    tol: float = 1e-12,
+    maxiter: int = 5000,
     random_state: int = 0,
     n_jobs: int = 1,
     key_added: str = "fateweight",
@@ -64,11 +66,13 @@ Runs the complete four-stage pipeline (`inclusion_weights` -> `weighted_pca` -> 
 | `metric` | `str` | `"euclidean"` | Any metric supported by scikit-learn / Scanpy | Pairwise distance metric in embedding space. |
 | `exact` | `bool` | `True` | `True` or `False` | `True` uses deterministic exact search (`sklearn.neighbors.NearestNeighbors`); `False` uses Scanpy's approximate neighbour search (`scanpy.pp.neighbors`). |
 | `min_neighbors` | `int \| None` | `None` | `None` or `1 <= min_neighbors <= n_neighbors - 1` | Optional lower bound on the number of distinct positive-distance neighbours kept per cell before symmetrization (e.g., `5` guards against extreme weights $m_j > k - 1$ collapsing lists to a single cell). |
-| `symmetrize` | `str` | `"or"` | `"or"`, `"mutual"`, `"none"` | Adjacency symmetrization rule: `"or"` forms binary union $(A_{\text{dir}} + A_{\text{dir}}^T > 0)$ (paper default); `"mutual"` keeps mutual edges only; `"none"` keeps directed lists. |
+| `affinity` | `str` | `"binary"` | `"binary"`, `"soft_taper"`, `"gaussian"` | Edge kernel inside each weight-cut neighbourhood: `"binary"` (0/1 locked default), `"soft_taper"` (continuous fractional boundary cut reducing near-tie jumps 2.2×), or `"gaussian"` (continuous Gaussian affinity). |
+| `symmetrize` | `str` | `"or"` | `"or"`, `"mutual"`, `"none"` | Adjacency symmetrization rule: `"or"` forms union (paper default); `"mutual"` keeps mutual edges only; `"none"` keeps directed lists. |
+| `max_candidate_neighbors` | `int` | `256` | Integer `>= n_neighbors` | Upper bound on automatically expanded neighbour queries when `min(weights) < 1.0` (e.g., FACS enrichment or stage-mass-conserved weights) so cumulative weight reaches `n_neighbors - 1`. |
 | `solver` | `str` | `"auto"` | `"auto"`, `"direct"`, `"amg"` | Linear solver for the grounded Laplacian. `"auto"` uses direct SuperLU below `amg_threshold` transient cells and smoothed-aggregation AMG-CG at or above `amg_threshold` (if `pyamg` is installed and the walk is reversible). |
 | `amg_threshold` | `int` | `50000` | Integer `>= 0` | Transient-cell count at which `solver="auto"` switches to AMG-CG. |
-| `tol` | `float` | `1e-10` | Finite float `> 0` | Relative residual convergence tolerance (`rtol`) for AMG-CG. |
-| `maxiter` | `int` | `500` | Integer `>= 1` | Maximum conjugate-gradient iterations per terminal fate under AMG. |
+| `tol` | `float` | `1e-12` | Finite float `> 0` | Relative residual convergence tolerance (`rtol`) for AMG-CG. |
+| `maxiter` | `int` | `5000` | Integer `>= 1` | Maximum conjugate-gradient iterations per terminal fate under AMG. |
 | `random_state` | `int` | `0` | Any integer | Seed for ARPACK's initial Lanczos vector `v0` and approximate neighbour search (`exact=False`). |
 | `n_jobs` | `int` | `1` | Positive int or `-1` | Parallel threads for exact neighbour search (`1` guarantees thread-independent reproducibility). |
 | `key_added` | `str` | `"fateweight"` | Non-empty string | Output prefix: writes `obsm[f"{key_added}_probs"]`, `obs[f"{key_added}_weight"]`, `obsm[f"X_{key_added}_pca"]` (when `use_rep is None`), and `uns[key_added]`. |
@@ -101,6 +105,33 @@ Computes per-cell inverse-probability weights $m_i = \text{reference} / f_{g(i)}
 | `reference` | `float` | `1.0` | Finite float `> 0`, non-bool | Reference inclusion scale (numerator of $m_i$). |
 | `default_fraction` | `float` | `1.0` | Finite float `0 < f <= 1`, non-bool | Fraction for groups not listed in `fractions`. |
 | `allow_unknown` | `bool` | `False` | `True` or `False` | Whether to allow keys in `fractions` that do not appear in `groups`. |
+
+### `fateweight.weights_from_gate_proportions`
+
+```python
+weights_from_gate_proportions(
+    gate_ids: Sequence[Any] | np.ndarray | pd.Series | pd.Categorical | pd.Index,
+    native_proportions: Mapping[Any, float] | Sequence[float] | np.ndarray,
+    *,
+    anchor: Literal["max1", "mean1", "progenitor"] = "max1",
+    progenitor_mask: Sequence[bool] | np.ndarray | pd.Series | None = None,
+) -> np.ndarray
+```
+
+Computes anchored per-cell inverse-probability weights for multi-gate FACS datasets from observed gate assignments and known native (unsorted) gate proportions $\pi_g$ (normalized automatically from raw percentages or event counts). Letting $\hat{\pi}_g = n_g / N_{\text{gated}}$ and $r_g = \pi_g / \hat{\pi}_g$:
+
+- `anchor="max1"` (default): $m_g = r_g / \max_h r_h \in (0, 1]$, matching the exact proportional-native inclusion fraction $N_{\text{prop}} \pi_g / n_g$ and local weight-cut k-NN bandwidth.
+- `anchor="mean1"`: $m_g = r_g = \pi_g / \hat{\pi}_g$, conserving mean weight `1.0` across gated cells.
+- `anchor="progenitor"`: scales gated weights so `mean(m[progenitor_mask]) == 1.0`.
+
+Cells marked `-1` or `None` / `NaN` in `gate_ids` represent ungated stages (e.g., unsorted early timepoints) and receive weight `1.0`.
+
+| Parameter | Type | Default | Valid Values / Range | Description |
+|---|---|---|---|---|
+| `gate_ids` | 1D array-like | *required* | Non-empty 1D; `-1` / `None` / `NaN` mark ungated cells | Per-cell FACS gate identifier. |
+| `native_proportions` | `Mapping[Any, float]` or 1D numeric sequence | *required* | Strictly positive finite values (non-bool), auto-normalized to sum to 1 | Native unsorted gate proportions, percentages, or event counts. Sequences map indices `0 .. G-1`. |
+| `anchor` | `str` | `"max1"` | `"max1"`, `"mean1"`, `"progenitor"` | Weight anchoring scale controlling the weight-cut k-NN bandwidth. |
+| `progenitor_mask` | 1D bool array-like \| `None` | `None` | Boolean mask of length `len(gate_ids)` with `>= 1` `True` | Required when `anchor="progenitor"`; anchors `mean(m[progenitor_mask]) == 1.0`. |
 
 ### `fateweight.validate_weights`
 
@@ -247,8 +278,8 @@ Solves $(D_T - W_{TT}) H_T = W_{TE} E$ over all transient cells that can reach a
 | `terminal_states` | `Sequence[Any] \| None` | `None` | Non-empty unique sequence covering all terminal cell labels | Explicit column ordering of terminal fates (defaults to sorted unique labels). |
 | `solver` | `str` | `"auto"` | `"auto"`, `"direct"`, `"amg"` | Linear solver backend (`direct` = SuperLU; `amg` = smoothed-aggregation AMG-CG on symmetrized SPD grounded Laplacian). |
 | `amg_threshold` | `int` | `50000` | Integer `>= 0` | Transient cell count threshold for `"auto"` to select AMG-CG. |
-| `tol` | `float` | `1e-10` | Finite float `> 0` | Relative CG stopping tolerance (`rtol`) under AMG. |
-| `maxiter` | `int` | `500` | Integer `>= 1` | Maximum CG iterations per terminal state under AMG. |
+| `tol` | `float` | `1e-12` | Finite float `> 0` | Relative CG stopping tolerance (`rtol`) under AMG. |
+| `maxiter` | `int` | `5000` | Integer `>= 1` | Maximum CG iterations per terminal state under AMG. |
 
 Returns an `AbsorptionResult` dataclass with attributes `.probabilities`, `.raw_probabilities`, `.absorbed_mass`, `.terminal_states`, `.transient_indices`, `.reachable_mask`, `.solver_used`, `.iterations`, and `.scaling_mode`.
 
@@ -333,7 +364,7 @@ weighted_pseudotime_kernel(
     *,
     time_key: str | None = None,
     start_mask: np.ndarray | Sequence[bool] | None = None,
-    use_weighted_dpt: bool = True,
+    use_weighted_dpt: bool = False,
     n_comps: int = 50,
     n_neighbors: int = 15,
     n_diffmap_comps: int = 15,
@@ -352,7 +383,48 @@ weighted_pseudotime_kernel(
 ) -> cellrank.kernels.PrecomputedKernel
 ```
 
-Requires `cellrank>=2.0`. Provide exactly one of `time_key` (existing pseudotime column in `adata.obs`) or `start_mask` (computes DPT via `weighted_dpt`, controlled by `use_weighted_dpt`, `n_diffmap_comps`, and `n_dcs`). Parameters `threshold_scheme`, `frac_to_keep`, `b`, and `nu` are forwarded directly to CellRank 2's `PseudotimeKernel.compute_transition_matrix`.
+Requires `cellrank>=2.0`. Provide exactly one of `time_key` (existing pseudotime column in `adata.obs`) or `start_mask` (computes DPT via `weighted_dpt`, controlled by `use_weighted_dpt`, `n_diffmap_comps`, and `n_dcs`). `use_weighted_dpt` defaults to `False` (unweighted DPT on the weighted-PCA graph) because weighting the diffusion-map transition operator degraded shift removal (`e_S = 0.242` vs `0.098`); passing `True` emits a `UserWarning`. Parameters `threshold_scheme`, `frac_to_keep`, `b`, and `nu` are forwarded directly to CellRank 2's `PseudotimeKernel.compute_transition_matrix`.
+
+---
+
+## 8. Selection-Identifiability Diagnostics (`fateweight.diagnostic`)
+
+### `fateweight.diagnose_selection`
+
+```python
+diagnose_selection(
+    W: sp.spmatrix | WeightedGraph,
+    terminal_mask: np.ndarray,
+    gate_mask: np.ndarray,
+    *,
+    weights: np.ndarray | None = None,
+    coords: np.ndarray | None = None,
+    reference_coords: np.ndarray | None = None,
+    reference_boundary_frac: np.ndarray | None = None,
+    gate_covariate: np.ndarray | None = None,
+    n_neighbors: int = 15,
+    max_subsample: int = 1000,
+    random_state: int = 0,
+) -> SelectionDiagnosticResult
+```
+
+Tests whether constant gate-level inverse-probability weighting is identifiable on a terminal gate:
+
+- **Mode 1 (`reference_coords` provided; as few as 50 unsorted cells):** combines dimensionless within-gate Energy Distance (`energy_distance_std`) and Boundary-Conductance Distortion (`|1 - rho_bnd_hat|`) into `mode1_score = sqrt(ED) + 0.5 * |1 - rho_bnd_hat|` (validated at `ROC-AUC = 0.989` for predicting Rule S failure across 13 random, orthogonal-spatial, and maturation-aligned selection regimes).
+- **Mode 2 (`gate_covariate` provided; zero unsorted aliquot required):** computes within-gate spatial autocorrelation (`morans_i` on `W_gg`) and boundary-vs-interior covariate shift (`abs_d_cov`) into `mode2_score = max(0, morans_i) + 0.5 * abs_d_cov` (`ROC-AUC = 0.821–0.849`).
+- **Mode 3 (always computed; zero external data):** boundary effective sample size (`n_eff_boundary`) and terminal-to-transient mean weight ratio (`stage_mass_ratio`, flagging unanchored weight inflation).
+
+### `fateweight.gate_boundary_depth`
+
+```python
+gate_boundary_depth(
+    W: sp.spmatrix | WeightedGraph,
+    terminal_mask: np.ndarray,
+    gate_mask: np.ndarray,
+) -> dict[str, np.ndarray]
+```
+
+Computes each gate cell's transient-boundary contact degree (`b_deg`), contact fraction (`b_frac`), expected random-walk hitting time to transient cells (`tau`), and standardized log hitting time (`z_tau`).
 
 ---
 

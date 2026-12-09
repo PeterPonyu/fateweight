@@ -6,8 +6,8 @@ Verifies:
 3. Absorption probability rows lie in [0, 1] and sum to 1 (with NaN for unreachable cells).
 4. AMG-CG matches direct sparse LU to < 1e-8 on symmetric, unnormalized weighted, and
    row-normalized reversible transition matrices (when pyamg is installed).
-5. Bit-for-bit / machine-precision agreement with the reference paper scripts (jumplib.py,
-   test_b.py, jumplib_amg.py, e21_list_cut.py) when executed within the companion study workspace.
+5. Bit-for-bit / machine-precision agreement with the reference study scripts (jumplib.py,
+   test_b.py, jumplib_amg.py, e21_list_cut.py) when present locally.
 """
 
 from __future__ import annotations
@@ -23,16 +23,16 @@ import scipy.sparse as sp
 import fateweight as fw
 from fateweight.embed import _canonicalize_svd_signs
 
-_COMPANION_CODE_DIR = Path(__file__).resolve().parents[2] / "code"
+_REFERENCE_CODE_DIR = Path(__file__).resolve().parents[2] / "code"
 
 
-def _load_companion_module(name: str):
-    path = _COMPANION_CODE_DIR / f"{name}.py"
+def _load_reference_module(name: str):
+    path = _REFERENCE_CODE_DIR / f"{name}.py"
     if not path.exists():
-        pytest.skip(f"Companion reference script {name}.py not present in standalone checkout.")
-    if str(_COMPANION_CODE_DIR) not in sys.path:
-        sys.path.insert(0, str(_COMPANION_CODE_DIR))
-    spec = importlib.util.spec_from_file_location(f"_companion_{name}", path)
+        pytest.skip(f"Reference script {name}.py not present in standalone checkout.")
+    if str(_REFERENCE_CODE_DIR) not in sys.path:
+        sys.path.insert(0, str(_REFERENCE_CODE_DIR))
+    spec = importlib.util.spec_from_file_location(f"_ref_{name}", path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -319,11 +319,11 @@ def test_amg_matches_direct_sparse_lu():
     assert r_fb.solver_used == "direct"
 
 
-# -------------------------------------------- (5) exact agreement against companion code/*.py
-def test_exact_agreement_with_companion_reference_scripts():
-    J = _load_companion_module("jumplib")
-    TB = _load_companion_module("test_b")
-    E21 = _load_companion_module("e21_list_cut")
+# -------------------------------------------- (5) exact agreement against reference code/*.py
+def test_exact_agreement_with_reference_scripts():
+    J = _load_reference_module("jumplib")
+    TB = _load_reference_module("test_b")
+    E21 = _load_reference_module("e21_list_cut")
 
     X, term_mask, labels = _make_small_graph_problem(n=220, n_vars=25, seed=13)
     m = fw.inclusion_weights(labels, {"E0": 0.2})
@@ -354,7 +354,7 @@ def test_exact_agreement_with_companion_reference_scripts():
 
     # 5. AMG absorption vs jumplib_amg.solve (if pyamg installed)
     if importlib.util.find_spec("pyamg") is not None:
-        JA = _load_companion_module("jumplib_amg")
+        JA = _load_reference_module("jumplib_amg")
         res_amg_fw = fw.solve_absorption(
             g_fw, term_mask, labels, terminal_states=ends, solver="amg", tol=1e-12
         )

@@ -3,7 +3,7 @@
 This tutorial walks through two end-to-end workflows:
 
 1. **Offline quick-start on the bundled synthetic bifurcation dataset** (`500 cells x 55 genes`, runs in ~1 second with no downloads).
-2. **Real-data workflow on the public CellTag-multi iEP reprogramming cohort** (Jindal *et al.*, 2024; 12,000-cell benchmark snapshot and 226,614-cell full-size snapshot via AMG-CG), with expected outputs and measured runtimes.
+2. **Real-data workflow on the public CellTag-multi iEP reprogramming cohort** (Jindal *et al.*, 2024; 12,000-cell snapshot and 226,614-cell full-size snapshot via AMG-CG), with expected outputs and measured runtimes.
 
 An executed Jupyter notebook version of this walkthrough is available at [`tutorial.ipynb`](tutorial.ipynb).
 
@@ -124,12 +124,13 @@ w = fw.inclusion_weights(thinned.obs["state"], {"fate_A": 0.2})
 # Weighted ConnectivityKernel (returns a CellRank PrecomputedKernel)
 ck = fw.weighted_connectivity_kernel(thinned, w, n_comps=50, n_neighbors=15)
 
-# Weighted PseudotimeKernel using design-weighted diffusion pseudotime
+# Weighted PseudotimeKernel (default use_weighted_dpt=False uses weighted-PCA
+# Coifman-Lafon diffusion pseudotime without design-weighting the diffusion operator,
+# avoiding boundary-ordering noise; pass use_weighted_dpt=True only for ablation)
 pk = fw.weighted_pseudotime_kernel(
     thinned,
     w,
     start_mask=thinned.obs["is_progenitor"].to_numpy(),
-    use_weighted_dpt=True,
     n_comps=50,
     n_neighbors=15,
 )
@@ -143,6 +144,28 @@ estimator.set_terminal_states({
 })
 estimator.compute_fate_probabilities(solver="direct", use_petsc=False)
 ```
+
+### 1.5 Selection-regime diagnostic (`diagnose_selection`), smooth kernels, and enriched gates (`m < 1`)
+
+Before trusting constant gate-level weights on a physically sorted dataset, check whether selection within a gate is uniform (identifiable) or biased along maturation/spatial gradients (non-identifiable) using `fw.diagnose_selection()`. Passing as few as 50 unsorted reference cells enables Mode 1 (combining standardized Energy Distance and boundary-conductance distortion $|1 - \hat{\rho}_{\text{bnd}}|$); passing a gate fluorescence/reporter covariate enables zero-aliquot Mode 2 (within-gate Moran's $I$ and boundary-vs-interior shift):
+
+```python
+pcs = weighted.obsm["X_fateweight_pca"]
+tmask = thinned.obs["state"].isin(["fate_A", "fate_B"]).to_numpy()
+gmask = thinned.obs["state"].to_numpy() == "fate_A"
+graph = fw.build_weighted_graph(pcs, w, n_neighbors=15, affinity="soft_taper")
+
+diag = fw.diagnose_selection(
+    graph,
+    terminal_mask=tmask,
+    gate_mask=gmask,
+    coords=pcs,
+    reference_coords=pcs[gmask],  # replace with unsorted aliquot in the same PCA basis
+)
+print(f"Status: {diag.status}, Mode 1 score: {diag.mode1_score:.3f}, N_eff_bnd: {diag.n_eff_boundary:.1f}")
+```
+
+When a terminal gate is **enriched** rather than thinned (`m < 1.0`, e.g., FACS enrichment with stage-mass-conserved weights $m_g = p_{\text{unsorted}}(g) / p_{\text{seq}}(g)$), `fateweight` automatically expands the exact candidate neighbour pool up to `max_candidate_neighbors=256` so cumulative neighbour mass still reaches $k - 1 = 14$. Passing `affinity="soft_taper"` further halves single-cell near-tie jumps across the neighbour-list cut.
 
 ---
 
@@ -189,8 +212,8 @@ Benchmarked on CPU (`n_jobs=1`, `n_comps=50`, `n_neighbors=15`, exact neighbours
 
 | Snapshot | Cells (Transient) | Solver | Measured Runtime | Peak Memory | Recovery / Numerical Check |
 |---|---:|---|---:|---:|---|
-| 12,000-cell benchmark snapshot | 12,000 (11,613) | Direct LU (`solver="direct"`) | `15.2 s` | `< 0.5 GiB` | Reference exact sparse LU |
-| 12,000-cell benchmark snapshot | 12,000 (11,613) | AMG-CG (`solver="amg"`, `tol=1e-10`) | `3.4 s` (10 CG iters/fate) | `< 0.5 GiB` | Max abs diff vs SuperLU: `1.33e-11` |
+| 12,000-cell snapshot | 12,000 (11,613) | Direct LU (`solver="direct"`) | `15.2 s` | `< 0.5 GiB` | Reference exact sparse LU |
+| 12,000-cell snapshot | 12,000 (11,613) | AMG-CG (`solver="amg"`, `tol=1e-12`) | `3.4 s` (10 CG iters/fate) | `< 0.5 GiB` | Max abs diff vs SuperLU: `3.1e-12` (across 6 cohorts) |
 | 12,000-cell thinned (`reprogramming` at `f=0.2`) | 11,844 | AMG-CG (`fateweight`) | `3.5 s` | `< 0.5 GiB` | Mean progenitor `P(reprogramming)`: `0.667` (full) -> `0.363` (unweighted) -> `0.616` (`fateweight`); TV reduced `0.3037 -> 0.0516` (`83.0%` reduction) |
 | Full-size iEP snapshot | 226,614 (218,800) | AMG-CG (`solver="auto"`, `amg_threshold=50000`) | `184 s` total (`7.6 s` solve) | `1.8 GiB` | Residual shift $e_S = 0.013$, noise cost $q = 0.002$ (direct SuperLU fails on 32-bit storage limit) |
 

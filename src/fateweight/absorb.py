@@ -243,8 +243,8 @@ def solve_absorption(
     terminal_states: Sequence[Any] | None = None,
     solver: Literal["auto", "direct", "amg"] = "auto",
     amg_threshold: int = 50000,
-    tol: float = 1e-10,
-    maxiter: int = 500,
+    tol: float = 1e-12,
+    maxiter: int = 5000,
 ) -> AbsorptionResult:
     """Compute Markov-chain absorption probabilities onto terminal populations.
 
@@ -280,9 +280,9 @@ def solve_absorption(
         Transient-cell count threshold at which ``solver="auto"`` switches from direct
         sparse LU to AMG-CG (default ``50000``).
     tol
-        Relative convergence tolerance ``rtol`` for AMG-CG (default ``1e-10``).
+        Relative convergence tolerance ``rtol`` for AMG-CG (default ``1e-12``).
     maxiter
-        Maximum CG iterations per terminal fate when using AMG (default ``500``).
+        Maximum CG iterations per terminal fate when using AMG (default ``5000``).
 
     Returns
     -------

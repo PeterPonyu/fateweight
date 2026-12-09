@@ -148,6 +148,114 @@ def test_mechanism_invariants_on_bundled_synthetic_bifurcation():
     assert e_out > 1.0, f"Expected output rescaling to overshoot (e_S > 1.0), got {e_out:.4f}"
 
 
+def test_v2_invariants_on_bundled_synthetic_bifurcation():
+    """Offline CI regression test verifying v2.0.0 invariants on bundled data (never skips in CI):
+
+    1. Enriched-gate recovery (m = 0.2 < 1.0, transient m = 1.0): automatic k_query expansion
+       removes >90% of enrichment TV shift, whereas legacy k_cand=15 fails worse than unweighted.
+    2. Smooth affinities ('soft_taper' and 'gaussian') recover thinned and enriched graphs cleanly.
+    3. Three-Mode Selection Diagnostic cleanly separates random MAR thinning ('safe') from
+       core-biased within-gate MNAR ('high_risk').
+    """
+    import anndata as ad
+    import pandas as pd
+
+    adata = fw.load_synthetic_bifurcation()
+    prog = adata.obs["is_progenitor"].to_numpy()
+    fa_idx = np.flatnonzero(adata.obs["state"].to_numpy() == "fate_A")
+
+    ref = fw.fate_probabilities(
+        adata,
+        terminal_key="state",
+        terminal_states=["fate_A", "fate_B"],
+        copy=True,
+    )
+    P_ref = ref.obsm["fateweight_probs"][prog]
+
+    # 1. 5x enrichment of fate_A (m = 0.2, transient m = 1.0)
+    rng = np.random.default_rng(42)
+    X_orig = adata.X.toarray() if sp.issparse(adata.X) else np.asarray(adata.X)
+    X_extra = np.vstack([X_orig[fa_idx] + rng.normal(0.0, 0.05, size=X_orig[fa_idx].shape) for _ in range(4)])
+    obs_extra = adata.obs.iloc[np.tile(fa_idx, 4)].copy()
+    obs_extra.index = [f"enr_{i}" for i in range(len(obs_extra))]
+    enr = ad.AnnData(X=np.vstack([X_orig, X_extra]), obs=pd.concat([adata.obs, obs_extra]))
+    enr.obs["w_enr"] = np.where(enr.obs["state"].to_numpy() == "fate_A", 0.2, 1.0)
+    enr_prog = enr.obs["is_progenitor"].to_numpy()
+
+    def mean_tv(P: np.ndarray) -> float:
+        return float(0.5 * np.abs(P - P_ref).sum(axis=1).mean())
+
+    P_unw = fw.fate_probabilities(
+        enr, terminal_key="state", terminal_states=["fate_A", "fate_B"], copy=True
+    ).obsm["fateweight_probs"][enr_prog]
+    with pytest.warns(UserWarning, match="max_candidate_neighbors"):
+        P_legacy = fw.fate_probabilities(
+            enr,
+            weight_key="w_enr",
+            terminal_key="state",
+            terminal_states=["fate_A", "fate_B"],
+            max_candidate_neighbors=15,
+            copy=True,
+        ).obsm["fateweight_probs"][enr_prog]
+    P_v2 = fw.fate_probabilities(
+        enr,
+        weight_key="w_enr",
+        terminal_key="state",
+        terminal_states=["fate_A", "fate_B"],
+        copy=True,
+    ).obsm["fateweight_probs"][enr_prog]
+    P_v2_st = fw.fate_probabilities(
+        enr,
+        weight_key="w_enr",
+        terminal_key="state",
+        terminal_states=["fate_A", "fate_B"],
+        affinity="soft_taper",
+        copy=True,
+    ).obsm["fateweight_probs"][enr_prog]
+
+    tv_unw = mean_tv(P_unw)
+    tv_legacy = mean_tv(P_legacy)
+    tv_v2 = mean_tv(P_v2)
+    tv_st = mean_tv(P_v2_st)
+    assert tv_unw > 0.08
+    assert tv_legacy > tv_unw, f"Expected legacy k_cand=15 starvation ({tv_legacy:.4f} > {tv_unw:.4f})"
+    assert tv_v2 < 0.015, f"Expected v2 auto k_query TV < 0.015, got {tv_v2:.4f}"
+    assert tv_st < 0.015, f"Expected v2 soft_taper TV < 0.015, got {tv_st:.4f}"
+
+    # 2. Selection diagnostic Mode 1: MAR ('safe') vs core-only MNAR ('high_risk')
+    pcs_full = fw.weighted_pca(adata.X, np.ones(adata.n_obs), n_comps=15)
+    tmask_full = adata.obs["state"].isin(["fate_A", "fate_B"]).to_numpy()
+    g_full = fw.build_weighted_graph(pcs_full, np.ones(adata.n_obs), n_neighbors=15)
+    gd = fw.gate_boundary_depth(g_full, tmask_full, adata.obs["state"].to_numpy() == "fate_A")
+
+    rng_m = np.random.default_rng(100)
+    kept_mar = rng_m.choice(fa_idx, size=int(round(0.2 * fa_idx.size)), replace=False)
+    kept_mnar = fa_idx[np.argsort(gd["z_tau"])[::-1][: int(round(0.2 * fa_idx.size))]]
+
+    scores: dict[str, tuple[str, float]] = {}
+    for label, kept_set in (("mar", kept_mar), ("mnar", kept_mnar)):
+        keep = np.ones(adata.n_obs, dtype=bool)
+        keep[fa_idx] = False
+        keep[kept_set] = True
+        sub = adata[keep].copy()
+        pcs_s = fw.weighted_pca(sub.X, np.ones(sub.n_obs), n_comps=15)
+        t_s = sub.obs["state"].isin(["fate_A", "fate_B"]).to_numpy()
+        g_s = fw.build_weighted_graph(pcs_s, np.ones(sub.n_obs), n_neighbors=15)
+        gm_s = sub.obs["state"].to_numpy() == "fate_A"
+        res = fw.diagnose_selection(
+            g_s,
+            t_s,
+            gm_s,
+            coords=pcs_full[keep],
+            reference_coords=pcs_full[fa_idx],
+        )
+        assert res.mode1_score is not None
+        scores[label] = (res.status, res.mode1_score)
+
+    assert scores["mar"][0] == "safe" and scores["mar"][1] < 0.10
+    assert scores["mnar"][0] == "high_risk" and scores["mnar"][1] > 0.35
+
+
 def test_stored_paper_headline_records_when_present():
     """Verify exact numerical consistency with stored paper records when present in the study checkout."""
     conf_path = _WORKSPACE_ROOT / "results" / "protocol" / "confirmation" / "analysis.json"

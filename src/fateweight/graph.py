@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import warnings
 from dataclasses import dataclass
 from typing import Literal
 
@@ -127,6 +129,7 @@ def weight_cut_graph(
     *,
     n_neighbors: int = 15,
     min_neighbors: int | None = None,
+    affinity: Literal["binary", "soft_taper", "gaussian"] = "binary",
     symmetrize: Literal["or", "mutual", "none"] = "or",
     weight_transitions: bool = True,
 ) -> WeightedGraph:
@@ -194,6 +197,8 @@ def weight_cut_graph(
                 f"({n_neighbors - 1}), got {min_neighbors}."
             )
 
+    if affinity not in ("binary", "soft_taper", "gaussian"):
+        raise ValueError(f"affinity must be 'binary', 'soft_taper', or 'gaussian', got {affinity!r}.")
     if symmetrize not in ("or", "mutual", "none"):
         raise ValueError(f"symmetrize must be 'or', 'mutual', or 'none', got {symmetrize!r}.")
 
@@ -205,6 +210,7 @@ def weight_cut_graph(
     target = float(n_neighbors - 1)
     rows: list[np.ndarray] = []
     cols: list[np.ndarray] = []
+    vals: list[np.ndarray] = []
     counts = np.zeros(n_obs, dtype=np.int64)
 
     indptr = Dm.indptr
@@ -221,35 +227,69 @@ def weight_cut_graph(
         ds_ord = ds[order]
         js_ord = js[order]
         pos_mask = ds_ord > 0.0
+        ds_pos = ds_ord[pos_mask]
         js_pos = js_ord[pos_mask]
         if js_pos.size == 0:
             continue
-        cum = np.cumsum(m[js_pos])
-        r = int(np.searchsorted(cum, target)) + 1
-        if min_neighbors is not None and r < min_neighbors:
-            r = min_neighbors
-        selected = js_pos[:r]
-        counts[i] = selected.size
-        rows.append(np.full(selected.size, i, dtype=np.int64))
-        cols.append(selected.astype(np.int64, copy=False))
+        wm = m[js_pos]
+        cum = np.cumsum(wm)
+        if affinity == "soft_taper":
+            prev = np.concatenate([[0.0], cum[:-1]])
+            frac = np.clip((target - prev) / np.maximum(wm, 1e-12), 0.0, 1.0)
+            if min_neighbors is not None and int((frac > 1e-12).sum()) < min_neighbors:
+                r = min(min_neighbors, js_pos.size)
+                sel_j = js_pos[:r]
+                sel_v = np.maximum(frac[:r], 1e-6)
+            else:
+                kp = frac > 1e-12
+                sel_j = js_pos[kp]
+                sel_v = frac[kp]
+            if sel_j.size > 0:
+                counts[i] = sel_j.size
+                rows.append(np.full(sel_j.size, i, dtype=np.int64))
+                cols.append(sel_j.astype(np.int64, copy=False))
+                vals.append(sel_v)
+        else:
+            r = int(np.searchsorted(cum, target)) + 1
+            if min_neighbors is not None and r < min_neighbors:
+                r = min_neighbors
+            r = min(r, js_pos.size)
+            selected = js_pos[:r]
+            counts[i] = selected.size
+            rows.append(np.full(selected.size, i, dtype=np.int64))
+            cols.append(selected.astype(np.int64, copy=False))
+            if affinity == "gaussian":
+                sel_d = ds_pos[:r]
+                sig = max(float(sel_d[-1]), 1e-8)
+                vals.append(np.exp(-0.5 * (sel_d / sig) ** 2))
+            else:
+                vals.append(np.ones(selected.size, dtype=np.float64))
 
     if rows:
         r_arr = np.concatenate(rows)
         c_arr = np.concatenate(cols)
+        v_arr = np.concatenate(vals)
         A_dir = sp.csr_matrix(
-            (np.ones(r_arr.size, dtype=np.float64), (r_arr, c_arr)),
+            (v_arr, (r_arr, c_arr)),
             shape=(n_obs, n_obs),
             dtype=np.float64,
         )
         A_dir.sum_duplicates()
-        A_dir.data[:] = 1.0
+        if affinity == "binary":
+            A_dir.data[:] = 1.0
     else:
         A_dir = sp.csr_matrix((n_obs, n_obs), dtype=np.float64)
 
     if symmetrize == "or":
-        A = ((A_dir + A_dir.T) > 0).astype(np.float64).tocsr()
+        if affinity == "binary":
+            A = ((A_dir + A_dir.T) > 0).astype(np.float64).tocsr()
+        else:
+            A = A_dir.maximum(A_dir.T).tocsr()
     elif symmetrize == "mutual":
-        A = A_dir.multiply(A_dir.T).astype(np.float64).tocsr()
+        if affinity == "binary":
+            A = A_dir.multiply(A_dir.T).astype(np.float64).tocsr()
+        else:
+            A = A_dir.minimum(A_dir.T).tocsr()
     else:
         A = A_dir.tocsr()
 
@@ -280,52 +320,43 @@ def build_weighted_graph(
     metric: str = "euclidean",
     exact: bool = True,
     min_neighbors: int | None = None,
+    affinity: Literal["binary", "soft_taper", "gaussian"] = "binary",
     symmetrize: Literal["or", "mutual", "none"] = "or",
     weight_transitions: bool = True,
+    max_candidate_neighbors: int = 256,
     random_state: int = 0,
     n_jobs: int = 1,
 ) -> WeightedGraph:
-    """Compute k-NN distances, weight-cut neighbour lists, binary adjacency, and transition matrix.
+    """Compute k-NN distances, weight-cut neighbour lists, adjacency, and transition matrix.
 
-    Combines :func:`knn_distances` and :func:`weight_cut_graph` in a single call.
-
-    Parameters
-    ----------
-    coords
-        2D cell embedding of shape ``(n_obs, n_dims)`` (typically from :func:`weighted_pca`).
-    weights
-        Optional 1D strictly positive per-cell weights of length ``n_obs``. Defaults to
-        all ones.
-    n_neighbors
-        Neighbourhood size including the cell itself (default ``15``). Neighbour lists are
-        cut where cumulative neighbour weight reaches ``n_neighbors - 1``.
-    metric
-        Distance metric for neighbour search (default ``"euclidean"``).
-    exact
-        Use exact scikit-learn neighbour search (``True``, default) or Scanpy approximate
-        search (``False``).
-    min_neighbors
-        Optional minimum number of distinct positive-distance neighbours retained per cell
-        before symmetrization (default ``None``).
-    symmetrize
-        Adjacency symmetrization rule: ``"or"`` (default), ``"mutual"``, or ``"none"``.
-    weight_transitions
-        Whether to weight outgoing transitions by target cell weight ``m_j`` (default ``True``).
-    random_state
-        Random seed used when ``exact=False`` (default ``0``).
-    n_jobs
-        Parallel workers for exact neighbour search (default ``1``).
-
-    Returns
-    -------
-    WeightedGraph
-        Dataclass with ``transition`` (row-normalized), ``weights_matrix``
-        (``A @ diag(m)``), ``adjacency`` (binary ``A``), ``distances``,
-        ``neighbor_counts``, and ``cell_weights``.
+    When any cell carries weight ``m_j < 1`` (for example under FACS enrichment or
+    stage-mass-conserved weights ``m_g = p_unsorted / p_sequenced``), automatically expands
+    the candidate neighbour query ``k_query = ceil((n_neighbors - 1) / min(m)) + 5`` (up to
+    ``min(n_obs, max_candidate_neighbors)``) so cumulative neighbour weight can reach
+    ``n_neighbors - 1`` without candidate starvation.
     """
+    X = np.asarray(coords, dtype=np.float64)
+    n_obs = X.shape[0]
+    k_query = int(n_neighbors)
+    if weights is not None:
+        m_val = validate_weights(weights, n_obs=n_obs)
+        m_min = float(np.min(m_val))
+        if m_min < 1.0:
+            raw_need = int(math.ceil((int(n_neighbors) - 1) / m_min)) + 5
+            cap = min(n_obs, int(max_candidate_neighbors))
+            if raw_need > cap:
+                warnings.warn(
+                    f"Minimum cell weight ({m_min:.4g}) requires {raw_need} candidate neighbours to reach "
+                    f"cumulative mass {n_neighbors - 1}, exceeding max_candidate_neighbors={cap}. "
+                    "Increase max_candidate_neighbors or verify weight anchoring.",
+                    UserWarning,
+                    stacklevel=2,
+                )
+            k_query = min(cap, max(int(n_neighbors), raw_need))
+
     Dm = knn_distances(
         coords,
-        n_neighbors=n_neighbors,
+        n_neighbors=k_query,
         metric=metric,
         exact=exact,
         random_state=random_state,
@@ -336,6 +367,7 @@ def build_weighted_graph(
         weights=weights,
         n_neighbors=n_neighbors,
         min_neighbors=min_neighbors,
+        affinity=affinity,
         symmetrize=symmetrize,
         weight_transitions=weight_transitions,
     )
