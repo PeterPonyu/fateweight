@@ -1,0 +1,89 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fateweight"
+version = "1.0.0"
+description = "Inverse-probability weighted graph absorption for cell-fate prediction under selective sampling"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Zeyu Fu" },
+]
+keywords = [
+    "single-cell",
+    "scRNA-seq",
+    "cell fate",
+    "graph absorption",
+    "inverse-probability weighting",
+    "lineage tracing",
+    "bioinformatics",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "scikit-learn>=1.3",
+    "pandas>=2.0",
+    "anndata>=0.10",
+    "scanpy>=1.10",
+]
+
+[project.optional-dependencies]
+amg = [
+    "pyamg>=5.0",
+]
+cellrank = [
+    "cellrank>=2.0",
+]
+analysis = [
+    "matplotlib>=3.7",
+    "openpyxl>=3.1",
+]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.4",
+]
+all = [
+    "pyamg>=5.0",
+    "cellrank>=2.0",
+    "matplotlib>=3.7",
+    "openpyxl>=3.1",
+    "pytest>=7.4",
+    "ruff>=0.4",
+]
+
+[project.urls]
+Homepage = "https://github.com/PeterPonyu/fateweight"
+Repository = "https://github.com/PeterPonyu/fateweight"
+Issues = "https://github.com/PeterPonyu/fateweight/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fateweight = ["data/*.h5ad"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
