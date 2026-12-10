@@ -32,8 +32,8 @@ Optional extras, installed the same way:
 
 | Extra | Adds | Install |
 |---|---|---|
-| `amg` | Fast solver for large snapshots (used above 50,000 non-terminal cells) | `pip install "fateweight[amg] @ git+https://github.com/PeterPonyu/fateweight.git"` |
-| `cellrank` | Weighted CellRank 2 kernels | `pip install "fateweight[cellrank] @ git+https://github.com/PeterPonyu/fateweight.git"` |
+| `amg` | `pyamg`, a fast solver for large snapshots (used above 50,000 non-terminal cells) | `pip install "fateweight[amg] @ git+https://github.com/PeterPonyu/fateweight.git"` |
+| `cellrank` | `cellrank`, for weighted CellRank 2 kernels | `pip install "fateweight[cellrank] @ git+https://github.com/PeterPonyu/fateweight.git"` |
 | `all` | Both, plus plotting and test tools | `pip install "fateweight[all] @ git+https://github.com/PeterPonyu/fateweight.git"` |
 
 Release v2.0.0 is archived on Zenodo ([doi:10.5281/zenodo.25021679](https://doi.org/10.5281/zenodo.25021679)). To install exactly that release:
