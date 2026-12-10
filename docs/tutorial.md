@@ -5,7 +5,7 @@ This tutorial walks through two end-to-end workflows:
 1. **Offline quick-start on the bundled synthetic bifurcation dataset** (`500 cells x 55 genes`, runs in ~1 second with no downloads).
 2. **Real-data workflow on the public CellTag-multi iEP reprogramming cohort** (Jindal *et al.*, 2024; 12,000-cell snapshot and 226,614-cell full-size snapshot via AMG-CG), with expected outputs and measured runtimes.
 
-An executed Jupyter notebook version of this walkthrough is available at [`tutorial.ipynb`](tutorial.ipynb).
+Part 1 is also available as an executed notebook, [`tutorial.ipynb`](tutorial.ipynb).
 
 ---
 
@@ -114,7 +114,7 @@ fw.fate_probabilities(
 
 ### 1.4 Optional CellRank 2 integration
 
-If `cellrank>=2.0` is installed (`pip install "fateweight[cellrank]"`), inverse-probability weights can be applied directly inside CellRank 2's `ConnectivityKernel` or `PseudotimeKernel`:
+If `cellrank>=2.0` is installed (`pip install "fateweight[cellrank] @ git+https://github.com/PeterPonyu/fateweight.git"`), inverse-probability weights can be applied directly inside CellRank 2's `ConnectivityKernel` or `PseudotimeKernel`:
 
 ```python
 import cellrank as cr
@@ -150,6 +150,7 @@ estimator.compute_fate_probabilities(solver="direct", use_petsc=False)
 Before trusting constant gate-level weights on a physically sorted dataset, check whether selection within a gate is uniform (identifiable) or biased along maturation/spatial gradients (non-identifiable) using `fw.diagnose_selection()`. Passing as few as 50 unsorted reference cells enables Mode 1 (combining standardized Energy Distance and boundary-conductance distortion $|1 - \hat{\rho}_{\text{bnd}}|$); passing a gate fluorescence/reporter covariate enables zero-aliquot Mode 2 (within-gate Moran's $I$ and boundary-vs-interior shift):
 
 ```python
+w = fw.inclusion_weights(thinned.obs["state"], {"fate_A": 0.2})
 pcs = weighted.obsm["X_fateweight_pca"]
 tmask = thinned.obs["state"].isin(["fate_A", "fate_B"]).to_numpy()
 gmask = thinned.obs["state"].to_numpy() == "fate_A"
@@ -175,17 +176,17 @@ The CellTag-multi fibroblast-to-induced endoderm progenitor (iEP) reprogramming 
 
 ### 2.1 Workflow on log-normalized highly variable genes
 
-Once the public iEP expression matrix is loaded as an `AnnData` object `adata_iep` (log1p-normalized on the 2,000 highly variable genes, with cell state annotations in `adata_iep.obs["state"]`):
+Download the iEP files from the scLTdb archive above and install the `amg` extra (see the README). Build an `AnnData` object with log1p-normalized expression of the 2,000 most variable genes and the cell states in `obs["state"]` (`"reprogramming"`, `"dead-end"` and the non-terminal states), and save it as `ctm_iep_hvg2000.h5ad`:
 
 ```python
 import anndata as ad
+import numpy as np
 import fateweight as fw
 
 # Load prepared public iEP AnnData (2,000 HVGs, log1p-normalized)
 adata_iep = ad.read_h5ad("ctm_iep_hvg2000.h5ad")
 
-# Full unthinned reference (uses AMG-CG automatically when transient cells >= 50,000,
-# or explicitly via solver="amg" for fast solves on medium/large datasets)
+# Reference on all cells (solver="amg" needs the amg extra)
 ref = fw.fate_probabilities(
     adata_iep,
     terminal_key="state",
@@ -194,8 +195,14 @@ ref = fw.fate_probabilities(
     copy=True,
 )
 
-# Suppose 20% of terminal "reprogramming" cells were retained (f = 0.2 -> weight = 5.0)
-# Apply fateweight to the selectively sampled cohort `adata_iep_thinned`:
+# Keep 20% of the terminal "reprogramming" cells (f = 0.2, weight 5.0)
+rep = np.flatnonzero(adata_iep.obs["state"].to_numpy() == "reprogramming")
+kept = np.random.default_rng(0).choice(rep, size=int(round(0.2 * rep.size)), replace=False)
+keep = adata_iep.obs["state"].to_numpy() != "reprogramming"
+keep[kept] = True
+adata_iep_thinned = adata_iep[keep].copy()
+
+# Weighted fate probabilities on the thinned snapshot
 weighted = fw.fate_probabilities(
     adata_iep_thinned,
     group_key="state",
@@ -208,13 +215,11 @@ weighted = fw.fate_probabilities(
 
 ### 2.2 Expected outputs and measured runtimes on iEP
 
-Benchmarked on CPU (`n_jobs=1`, `n_comps=50`, `n_neighbors=15`, exact neighbours):
+Measured on one CPU core (`n_jobs=1`, `n_comps=50`, `n_neighbors=15`, exact neighbours), on a 12,000-cell snapshot of the cohort and on the full cohort. Another random draw of the kept cells changes the means slightly.
 
-| Snapshot | Cells (Transient) | Solver | Measured Runtime | Peak Memory | Recovery / Numerical Check |
+| Snapshot | Cells (non-terminal) | Solver | Runtime | Peak memory | Check |
 |---|---:|---|---:|---:|---|
-| 12,000-cell snapshot | 12,000 (11,613) | Direct LU (`solver="direct"`) | `15.2 s` | `< 0.5 GiB` | Reference exact sparse LU |
-| 12,000-cell snapshot | 12,000 (11,613) | AMG-CG (`solver="amg"`, `tol=1e-12`) | `3.4 s` (10 CG iters/fate) | `< 0.5 GiB` | Max abs diff vs SuperLU: `3.1e-12` (across 6 cohorts) |
-| 12,000-cell thinned (`reprogramming` at `f=0.2`) | 11,844 | AMG-CG (`fateweight`) | `3.5 s` | `< 0.5 GiB` | Mean progenitor `P(reprogramming)`: `0.667` (full) -> `0.363` (unweighted) -> `0.616` (`fateweight`); TV reduced `0.3037 -> 0.0516` (`83.0%` reduction) |
-| Full-size iEP snapshot | 226,614 (218,800) | AMG-CG (`solver="auto"`, `amg_threshold=50000`) | `184 s` total (`7.6 s` solve) | `1.8 GiB` | Residual shift $e_S = 0.013$, noise cost $q = 0.002$ (direct SuperLU fails on 32-bit storage limit) |
-
-In the accompanying paper's clonal evaluation on iEP, unweighted graph absorption under 20% thinning had clonal skill `-0.28` (shifted away from the unthinned graph's `+0.32`), and `fateweight` restored clonal skill to `+0.29`.
+| 12,000-cell snapshot | 12,000 (11,613) | Direct LU (`solver="direct"`) | `15.2 s` | `< 0.5 GiB` | Reference (exact) |
+| 12,000-cell snapshot | 12,000 (11,613) | AMG-CG (`solver="amg"`, `tol=1e-12`) | `3.4 s` (10 CG iters/fate) | `< 0.5 GiB` | Largest difference from direct LU over six cohorts: `3.1e-12` |
+| 12,000-cell thinned (`reprogramming` at `f=0.2`) | 11,844 | AMG-CG (`fateweight`) | `3.5 s` | `< 0.5 GiB` | Mean progenitor `P(reprogramming)`: `0.667` with all cells, `0.363` thinned without weights, `0.616` with `fateweight` |
+| Full-size iEP snapshot | 226,614 (218,800) | AMG-CG (`solver="auto"`, `amg_threshold=50000`) | `184 s` total (`7.6 s` solve) | `1.8 GiB` | Direct LU fails at this size (32-bit index limit); AMG-CG completes |

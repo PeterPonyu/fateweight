@@ -1,77 +1,158 @@
 # fateweight
 
-When fluorescence-activated cell sorting (FACS) or selective capture removes part of a terminal population with known inclusion fractions, graph-absorption cell-fate probabilities shift systematically.
-**`fateweight`** applies Horvitz–Thompson inverse-probability weights (`1 / f`) across weighted PCA (without row duplication), weight-cut k-NN neighbour lists, and reversible random-walk transitions to recover unthinned fate predictions on `AnnData` objects.
-It scales to hundreds of thousands of cells via smoothed-aggregation algebraic multigrid conjugate gradients (`pyamg`), supports both terminal depletion (`m > 1`) and physical FACS enrichment (`m < 1`, via automatic candidate-pool expansion and optional smooth `"soft_taper"` / `"gaussian"` affinities), provides a Three-Mode Selection Diagnostic (`diagnose_selection`) to detect within-gate maturation- or spatial-selection bias before trusting constant gate weights, and ships optional weighted connectivity and pseudotime kernels for CellRank 2.
+[![CI](https://github.com/PeterPonyu/fateweight/actions/workflows/ci.yml/badge.svg)](https://github.com/PeterPonyu/fateweight/actions/workflows/ci.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25021679.svg)](https://doi.org/10.5281/zenodo.25021679)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+`fateweight` corrects cell-fate probabilities when some cell populations were under-sampled.
+
+Cell sorting and selective capture often sequence some terminal populations at a lower rate than others. Fate probabilities computed by a random walk on a cell–cell graph (as in CellRank) then shift away from the under-sampled populations, although no cell's fate has changed.
+
+`fateweight` gives each sequenced cell a weight: one over its population's inclusion fraction, the fraction of that population that was sequenced. If 20% of the erythroid cells were sequenced, each erythroid cell gets weight 5. The weights enter all three steps of the computation: the principal components, the neighbour lists and the random-walk transitions (see [Code structure](#code-structure)). It works on `AnnData` objects and can also weight CellRank 2 kernels.
 
 ## Installation
 
-Install from GitHub (Python >= 3.10):
+Step by step, in a new environment (Python 3.10 or later; step 2 needs `git`). Installation takes one to two minutes.
 
 ```bash
+# 1. Create and activate a new environment
+python3 -m venv fateweight-env
+source fateweight-env/bin/activate      # on Windows: fateweight-env\Scripts\activate
+
+# 2. Install fateweight from GitHub
 pip install "git+https://github.com/PeterPonyu/fateweight.git"
+
+# 3. Check the installation (prints 2.0.0)
+python -c "import fateweight; print(fateweight.__version__)"
 ```
 
-With optional extras:
+With conda, replace step 1 by `conda create -n fateweight python=3.12 -y` and `conda activate fateweight`.
+
+Optional extras, installed the same way:
+
+| Extra | Adds | Install |
+|---|---|---|
+| `amg` | Fast solver for large snapshots (used above 50,000 non-terminal cells) | `pip install "fateweight[amg] @ git+https://github.com/PeterPonyu/fateweight.git"` |
+| `cellrank` | Weighted CellRank 2 kernels | `pip install "fateweight[cellrank] @ git+https://github.com/PeterPonyu/fateweight.git"` |
+| `all` | Both, plus plotting and test tools | `pip install "fateweight[all] @ git+https://github.com/PeterPonyu/fateweight.git"` |
+
+Release v2.0.0 is archived on Zenodo ([doi:10.5281/zenodo.25021679](https://doi.org/10.5281/zenodo.25021679)). To install exactly that release:
 
 ```bash
-# Scalable AMG conjugate-gradient solver for large snapshots (> 50,000 cells)
-pip install "fateweight[amg] @ git+https://github.com/PeterPonyu/fateweight.git"
-
-# CellRank 2 weighted kernel adapters
-pip install "fateweight[cellrank] @ git+https://github.com/PeterPonyu/fateweight.git"
-
-# Full development, AMG, and CellRank 2 extras
-pip install "fateweight[all] @ git+https://github.com/PeterPonyu/fateweight.git"
+pip install "git+https://github.com/PeterPonyu/fateweight.git@v2.0.0"
 ```
 
-## Minimal Example
+## Quick start
+
+This example runs offline in a few seconds. It uses the bundled dataset: 500 simulated cells that run from progenitors to two fates, `fate_A` and `fate_B`.
 
 ```python
+import numpy as np
 import fateweight as fw
 
-# Load the bundled synthetic bifurcating differentiation dataset (500 cells x 55 genes)
 adata = fw.load_synthetic_bifurcation()
 
-# Suppose FACS or selective sampling retained 20% of "fate_A" cells (f = 0.2 -> weight = 5.0)
-fw.fate_probabilities(
-    adata,
-    group_key="state",
-    inclusion_fractions={"fate_A": 0.2},
-    terminal_states=["fate_A", "fate_B"],
+# Sequence only 20% of the fate_A cells, as a sort would
+fate_a = np.flatnonzero(adata.obs["state"].to_numpy() == "fate_A")
+kept_a = np.random.default_rng(100).choice(fate_a, size=fate_a.size // 5, replace=False)
+keep = adata.obs["state"].to_numpy() != "fate_A"
+keep[kept_a] = True
+thinned = adata[keep].copy()
+
+ends = ["fate_A", "fate_B"]
+full = fw.fate_probabilities(adata, terminal_key="state", terminal_states=ends, copy=True)
+plain = fw.fate_probabilities(thinned, terminal_key="state", terminal_states=ends, copy=True)
+weighted = fw.fate_probabilities(
+    thinned,
+    group_key="state",                    # obs column with each cell's population
+    inclusion_fractions={"fate_A": 0.2},  # fraction of each population that was kept
+    terminal_states=ends,
+    copy=True,
 )
 
-# Normalized fate probabilities (n_obs x n_terminal_states) and column order
-probs = adata.obsm["fateweight_probs"]
-states = adata.uns["fateweight"]["terminal_states"]
-print(states, probs[:3])
-# Optional: diagnose within-gate selection bias & weight anchoring before trusting constant gate weights
-diag = fw.diagnose_selection(
-    adata.obsp["fateweight_transitions"],  # pass store_graph=True above
-    terminal_mask=adata.obs["state"].isin(["fate_A", "fate_B"]).to_numpy(),
-    gate_mask=(adata.obs["state"] == "fate_A").to_numpy(),
-    weights=adata.obs["fateweight_weight"].to_numpy(),
-)
-print(diag.status, diag.n_eff_boundary, diag.stage_mass_ratio)
+# Mean probability of fate_A among the progenitors
+for name, ad in [("full", full), ("thinned", plain), ("fateweight", weighted)]:
+    prog = ad.obs["is_progenitor"].to_numpy()
+    print(f"{name:<11}{ad.obsm['fateweight_probs'][prog, 0].mean():.3f}")
 ```
 
-For large datasets (e.g., > 50,000 transient cells), `solver="auto"` automatically switches from direct sparse LU (`scipy.sparse.linalg.splu`) to smoothed-aggregation AMG-CG (`pyamg`, `tol=1e-12`, `maxiter=5000`), or you can request `solver="amg"` explicitly. When using multi-gate FACS sorting with known native gate proportions $\pi_g$, compute anchored per-cell weights with `fw.weights_from_gate_proportions(gate_ids, native_proportions, anchor="max1")` (default `"max1"` sets $m_g = (\pi_g / \hat{\pi}_g) / \max_h(\pi_h / \hat{\pi}_h) \in (0, 1]$ to match the proportional-native local k-NN bandwidth; `"mean1"` conserves mean stage mass `1.0`; `"progenitor"` anchors `mean(m[progenitor_mask]) == 1.0`, while ungated `-1` / `None` cells receive weight `1.0`). Whenever any `m_j < 1`, `build_weighted_graph` automatically expands the k-NN candidate query so cumulative neighbour mass reaches `n_neighbors - 1`.
+Output:
+
+```
+full       0.394
+thinned    0.306
+fateweight 0.415
+```
+
+Keeping 20% of the `fate_A` cells lowers the progenitors' mean probability of `fate_A` from 0.394 to 0.306. With the weights it returns to 0.415, close to the full-data value.
+
+## Your own data
+
+```python
+fw.fate_probabilities(
+    adata,                                        # log-normalised expression in adata.X
+    group_key="population",                       # obs column: population or sorting gate of each cell
+    inclusion_fractions={"Ery": 0.2, "Mk": 0.5},  # fraction of each population sequenced; others 1.0
+    terminal_states=["Ery", "Mk", "Mono"],        # terminal populations, in output column order
+)
+```
+
+| Output | Content |
+|---|---|
+| `adata.obsm["fateweight_probs"]` | Fate probabilities, cells × terminal states (rows sum to 1) |
+| `adata.uns["fateweight"]["terminal_states"]` | Column order of the probabilities |
+| `adata.obs["fateweight_weight"]` | Weight of each cell (1 / inclusion fraction) |
+| `adata.obsm["X_fateweight_pca"]` | Weighted principal components |
+| `adata.obsp["fateweight_transitions"]` (also `_adjacency`, `_distances`) | The weighted graph, with `store_graph=True` |
+
+Other settings:
+
+- **Large snapshots.** With the `amg` extra, the default `solver="auto"` switches to the multigrid solver at 50,000 non-terminal cells (`amg_threshold`).
+- **Precomputed weights.** Pass an `obs` column of per-cell weights with `weight_key=` instead of `inclusion_fractions`. For sorts with known native gate proportions, `fw.weights_from_gate_proportions(gate_ids, native_proportions)` computes them.
+- **Expression input.** Use `layer=` for another expression layer or `use_rep=` for an embedding in `obsm`.
+- **Selection check.** `fw.diagnose_selection` tests whether one weight per sorting gate is enough, before you rely on it (tutorial, section 1.5).
+- **CellRank 2.** `fw.weighted_connectivity_kernel` and `fw.weighted_pseudotime_kernel` return weighted kernels (tutorial, section 1.4).
+
+## Code structure
+
+The contribution of `fateweight` is where the weights enter the computation. Those parts are in bold.
+
+| File | What it does |
+|---|---|
+| `src/fateweight/weights.py` | Cell weights: one over the inclusion fraction (`inclusion_weights`), or from the native gate proportions of a sort (`weights_from_gate_proportions`) |
+| `src/fateweight/embed.py` | **Weighted principal components** (`weighted_pca`): the components of a dataset in which each cell is repeated by its weight, computed without copying cells |
+| `src/fateweight/graph.py` | **Weighted neighbour lists and walk transitions** (`build_weighted_graph`): each neighbour counts by its weight, and the walk moves to each neighbour in proportion to its weight. The transitions must be weighted: weighting only the components and neighbour lists does not remove the shift |
+| `src/fateweight/diagnostic.py` | **Selection check** (`diagnose_selection`): whether one weight per sorting gate is enough, or the sort selected cells within a gate unevenly |
+| `src/fateweight/absorb.py` | Fate probabilities as absorption probabilities of the walk: direct sparse LU, or multigrid conjugate gradient for large snapshots (`solve_absorption`) |
+| `src/fateweight/api.py` | `fate_probabilities`: weights, components, graph and absorption in one call on an `AnnData` object |
+| `src/fateweight/cellrank.py` | Weighted CellRank 2 kernels |
+| `src/fateweight/datasets.py` | The bundled example dataset |
+| `tests/` | Tests, run on Python 3.10, 3.11 and 3.12 at every push. `tests/test_agreement.py` checks that integer weights give the same components and fate probabilities as repeating each cell |
 
 ## Documentation
 
-- **Tutorial (Markdown):** [`docs/tutorial.md`](docs/tutorial.md) — step-by-step walkthrough on the bundled synthetic bifurcation dataset and the public CellTag-multi iEP reprogramming cohort, including recovery metrics, mechanism ablations, CellRank 2 kernels, and measured runtimes.
-- **Tutorial (Executed Notebook):** [`docs/tutorial.ipynb`](docs/tutorial.ipynb) — runnable Jupyter notebook with executed outputs on the bundled dataset and documented iEP workflow.
-- **Complete Parameter Reference:** [`docs/parameters.md`](docs/parameters.md) — every public function, return container, optional parameter, type, default, valid range, and mathematical definition.
-- **Public Data Record:** [`DATA_RECORD.md`](DATA_RECORD.md) — public repository accessions (GEO, ArrayExpress, Figshare, scLTdb) and `[dataset]` citations for all lineage-tracing and physical-FACS validation cohorts analysed in the paper.
+- [`docs/tutorial.md`](docs/tutorial.md): worked examples on the bundled dataset (offline), CellRank 2, the selection check, and the public iEP lineage-tracing cohort with measured runtimes.
+- [`docs/tutorial.ipynb`](docs/tutorial.ipynb): Part 1 of the tutorial as an executed notebook.
+- [`docs/parameters.md`](docs/parameters.md): every function and parameter.
+- [`DATA_RECORD.md`](DATA_RECORD.md): accessions of the public datasets analysed with `fateweight`.
+
+## Tests
+
+```bash
+git clone https://github.com/PeterPonyu/fateweight.git
+cd fateweight
+pip install -e ".[amg,dev]"
+pytest
+```
+
+Tests that need CellRank (the `cellrank` extra) or the study's local analysis files are skipped.
 
 ## Citation
 
-If you use `fateweight` in your research, please cite the accompanying manuscript and archived software release:
+Please cite the archived software: Fu Z. *fateweight* v2.0.0. Zenodo, [doi:10.5281/zenodo.25021679](https://doi.org/10.5281/zenodo.25021679). GitHub's "Cite this repository" button gives the same entry.
 
-> Fu, Z. (2026). *fateweight*: inverse-probability weights in the graph walk recover cell-fate probabilities after terminal populations are thinned. Manuscript.
->
-> Software: Zenodo, `doi:10.5281/zenodo.24774348` (all versions). Source data and supporting records: Figshare, `doi:10.6084/m9.figshare.35203708`.
+Source data and analysis records are on Figshare: [doi:10.6084/m9.figshare.35203708](https://doi.org/10.6084/m9.figshare.35203708).
 
 ## License
 
-MIT License. See [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE).
