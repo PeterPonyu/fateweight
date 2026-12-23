@@ -173,7 +173,8 @@ def weights_from_gate_proportions(
       exact proportional-native inclusion probability :math:`N_{\\text{prop}} \\pi_g / n_g`
       so local weight-cut k-NN bandwidths match the proportionally subsampled graph.
     - ``"mean1"``: :math:`m_g = r_g = \\pi_g / \\hat{\\pi}_g`, so the mean weight across
-      gated cells equals ``1.0`` (stage-mass conserved).
+      gated cells equals ``1.0`` (stage-mass conserved). Advised when several
+      populations were sorted.
     - ``"progenitor"``: scales gated weights so ``mean(m[progenitor_mask]) == 1.0``,
       anchoring the local neighbourhood bandwidth around progenitor cells.
 
@@ -322,7 +323,7 @@ def weights_from_gate_proportions(
             gate_weights = {k: r / prog_scale for k, r in ratios.items()}
         else:
             # All progenitors are ungated (weight 1.0), so mean(m[progenitor_mask]) == 1.0 holds
-            # with mean-1 gated weights (matching Watermelon keep-stage anchoring).
+            # with mean-1 gated weights (so that the ungated cells keep their mass).
             gate_weights = dict(ratios)
 
     out = np.ones(n_obs, dtype=np.float64)

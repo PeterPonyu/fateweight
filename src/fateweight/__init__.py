@@ -14,7 +14,7 @@ from .embed import weighted_pca
 from .graph import WeightedGraph, build_weighted_graph, knn_distances, weight_cut_graph
 from .weights import inclusion_weights, validate_weights, weights_from_gate_proportions
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 __all__ = [
     "__version__",

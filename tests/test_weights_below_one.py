@@ -1,4 +1,4 @@
-"""Regression tests for fateweight v2.0.0 bug fixes and features (M1, M2, M4, M5, diagnose_selection)."""
+"""Tests for weights below one, smooth affinities, the selection check and the default settings."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import fateweight as fw
 
 
 def test_version_and_defaults():
-    assert fw.__version__ == "2.0.0"
+    assert fw.__version__ == "2.1.0"
     sig_abs = inspect.signature(fw.solve_absorption)
     assert sig_abs.parameters["tol"].default == 1e-12
     assert sig_abs.parameters["maxiter"].default == 5000
@@ -25,7 +25,7 @@ def test_version_and_defaults():
 
 
 def test_dynamic_k_query_prevents_starvation_when_min_weight_below_one():
-    """M2 regression: weights < 1 (FACS enrichment / stage-mass-conserved) must expand k_query."""
+    """Weights < 1 (FACS enrichment / stage-mass-conserved) must expand k_query."""
     rng = np.random.default_rng(42)
     coords = rng.normal(0.0, 1.0, size=(200, 10))
     # Half the cells have weight 0.25 (4x enriched gate), half have weight 1.0
@@ -47,7 +47,7 @@ def test_dynamic_k_query_prevents_starvation_when_min_weight_below_one():
 
 @pytest.mark.parametrize("affinity", ["binary", "soft_taper", "gaussian"])
 def test_affinity_modes_and_reversibility(affinity):
-    """M4 regression: soft_taper and gaussian affinities build valid reversible graphs and absorb cleanly."""
+    """The soft_taper and gaussian affinities build valid reversible graphs and absorb cleanly."""
     adata = fw.make_synthetic_bifurcation(seed=7)
     adata_out = fw.fate_probabilities(
         adata,

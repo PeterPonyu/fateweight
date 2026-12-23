@@ -1,7 +1,7 @@
 # fateweight
 
 [![CI](https://github.com/PeterPonyu/fateweight/actions/workflows/ci.yml/badge.svg)](https://github.com/PeterPonyu/fateweight/actions/workflows/ci.yml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25021679.svg)](https://doi.org/10.5281/zenodo.25021679)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25564096.svg)](https://doi.org/10.5281/zenodo.25564096)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 `fateweight` corrects cell-fate probabilities when some cell populations were under-sampled.
@@ -22,7 +22,7 @@ source fateweight-env/bin/activate      # on Windows: fateweight-env\Scripts\act
 # 2. Install fateweight from GitHub
 pip install "git+https://github.com/PeterPonyu/fateweight.git"
 
-# 3. Check the installation (prints 2.0.0)
+# 3. Check the installation (prints 2.1.0)
 python -c "import fateweight; print(fateweight.__version__)"
 ```
 
@@ -36,10 +36,10 @@ Optional extras, installed the same way:
 | `cellrank` | `cellrank`, for weighted CellRank 2 kernels | `pip install "fateweight[cellrank] @ git+https://github.com/PeterPonyu/fateweight.git"` |
 | `all` | Both, plus plotting and test tools | `pip install "fateweight[all] @ git+https://github.com/PeterPonyu/fateweight.git"` |
 
-Release v2.0.0 is archived on Zenodo ([doi:10.5281/zenodo.25021679](https://doi.org/10.5281/zenodo.25021679)). To install exactly that release:
+Release v2.1.0 is archived on Zenodo ([doi:10.5281/zenodo.25564096](https://doi.org/10.5281/zenodo.25564096)). To install exactly that release:
 
 ```bash
-pip install "git+https://github.com/PeterPonyu/fateweight.git@v2.0.0"
+pip install "git+https://github.com/PeterPonyu/fateweight.git@v2.1.0"
 ```
 
 ## Quick start
@@ -105,10 +105,17 @@ fw.fate_probabilities(
 | `adata.obsm["X_fateweight_pca"]` | Weighted principal components |
 | `adata.obsp["fateweight_transitions"]` (also `_adjacency`, `_distances`) | The weighted graph, with `store_graph=True` |
 
+For a sorted sample:
+
+- **Weight every sorted population**, progenitors included, not only the terminal ones. `inclusion_fractions` takes any population of `group_key`.
+- **Use longer neighbour lists**: `n_neighbors=60`. With the default of 15 the weights lower the error too, but after a very uneven sort some cells may keep no path to a terminal population.
+- **The recorded fractions need not be exact.** In the paper's tests the correction still worked when they were off by a factor of 1.25 in either direction.
+- Weights cannot repair a sort that favoured some cell states within a gate, and they do not bring back marker genes of a population of which few cells were kept.
+
 Other settings:
 
 - **Large snapshots.** With the `amg` extra, the default `solver="auto"` switches to the multigrid solver at 50,000 non-terminal cells (`amg_threshold`).
-- **Precomputed weights.** Pass an `obs` column of per-cell weights with `weight_key=` instead of `inclusion_fractions`. For sorts with known native gate proportions, `fw.weights_from_gate_proportions(gate_ids, native_proportions)` computes them.
+- **Precomputed weights.** Pass an `obs` column of per-cell weights with `weight_key=` instead of `inclusion_fractions`. For sorts with known native gate proportions, `fw.weights_from_gate_proportions(gate_ids, native_proportions, anchor="mean1")` computes them. The proportions can also come from an unsorted sample of the same tissue.
 - **Expression input.** Use `layer=` for another expression layer or `use_rep=` for an embedding in `obsm`.
 - **Selection check.** `fw.diagnose_selection` tests whether one weight per sorting gate is enough, before you rely on it (tutorial, section 1.5).
 - **CellRank 2.** `fw.weighted_connectivity_kernel` and `fw.weighted_pseudotime_kernel` return weighted kernels (tutorial, section 1.4).
@@ -127,6 +134,7 @@ The contribution of `fateweight` is where the weights enter the computation. Tho
 | `src/fateweight/api.py` | `fate_probabilities`: weights, components, graph and absorption in one call on an `AnnData` object |
 | `src/fateweight/cellrank.py` | Weighted CellRank 2 kernels |
 | `src/fateweight/datasets.py` | The bundled example dataset |
+| `analysis/` | The scripts behind the paper's results |
 | `tests/` | Tests, run on Python 3.10, 3.11 and 3.12 at every push. `tests/test_agreement.py` checks that integer weights give the same components and fate probabilities as repeating each cell |
 
 ## Documentation
@@ -134,7 +142,7 @@ The contribution of `fateweight` is where the weights enter the computation. Tho
 - [`docs/tutorial.md`](docs/tutorial.md): worked examples on the bundled dataset (offline), CellRank 2, the selection check, and the public iEP lineage-tracing cohort with measured runtimes.
 - [`docs/tutorial.ipynb`](docs/tutorial.ipynb): Part 1 of the tutorial as an executed notebook.
 - [`docs/parameters.md`](docs/parameters.md): every function and parameter.
-- [`DATA_RECORD.md`](DATA_RECORD.md): accessions of the public datasets analysed with `fateweight`.
+- [`analysis/`](analysis/): the scripts behind the paper's results, and the accessions of its public datasets.
 
 ## Tests
 
@@ -145,13 +153,13 @@ pip install -e ".[amg,dev]"
 pytest
 ```
 
-Tests that need CellRank (the `cellrank` extra) or the study's local analysis files are skipped.
+Tests that need CellRank are skipped when the `cellrank` extra is not installed.
 
 ## Citation
 
-Please cite the archived software: Fu Z. *fateweight* v2.0.0. Zenodo, [doi:10.5281/zenodo.25021679](https://doi.org/10.5281/zenodo.25021679). GitHub's "Cite this repository" button gives the same entry.
+Please cite the archived software: Fu Z. *fateweight* v2.1.0. Zenodo, [doi:10.5281/zenodo.25564096](https://doi.org/10.5281/zenodo.25564096). GitHub's "Cite this repository" button gives the same entry.
 
-Source data and analysis records are on Figshare: [doi:10.6084/m9.figshare.35203708](https://doi.org/10.6084/m9.figshare.35203708).
+Source data and records of the paper are on Figshare: [doi:10.6084/m9.figshare.35203708](https://doi.org/10.6084/m9.figshare.35203708).
 
 ## License
 

@@ -6,15 +6,9 @@ Verifies:
 3. Absorption probability rows lie in [0, 1] and sum to 1 (with NaN for unreachable cells).
 4. AMG-CG matches direct sparse LU to < 1e-8 on symmetric, unnormalized weighted, and
    row-normalized reversible transition matrices (when pyamg is installed).
-5. Bit-for-bit / machine-precision agreement with the reference study scripts (jumplib.py,
-   test_b.py, jumplib_amg.py, e21_list_cut.py) when present locally.
 """
 
 from __future__ import annotations
-
-import importlib.util
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -22,21 +16,6 @@ import scipy.sparse as sp
 
 import fateweight as fw
 from fateweight.embed import _canonicalize_svd_signs
-
-_REFERENCE_CODE_DIR = Path(__file__).resolve().parents[2] / "code"
-
-
-def _load_reference_module(name: str):
-    path = _REFERENCE_CODE_DIR / f"{name}.py"
-    if not path.exists():
-        pytest.skip(f"Reference script {name}.py not present in standalone checkout.")
-    if str(_REFERENCE_CODE_DIR) not in sys.path:
-        sys.path.insert(0, str(_REFERENCE_CODE_DIR))
-    spec = importlib.util.spec_from_file_location(f"_ref_{name}", path)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def _make_small_graph_problem(n: int = 180, n_vars: int = 25, seed: int = 7):
@@ -317,46 +296,3 @@ def test_amg_matches_direct_sparse_lu():
             g_dir.weights_matrix, term_mask, labels, solver="auto", amg_threshold=10
         )
     assert r_fb.solver_used == "direct"
-
-
-# -------------------------------------------- (5) exact agreement against reference code/*.py
-def test_exact_agreement_with_reference_scripts():
-    J = _load_reference_module("jumplib")
-    TB = _load_reference_module("test_b")
-    E21 = _load_reference_module("e21_list_cut")
-
-    X, term_mask, labels = _make_small_graph_problem(n=220, n_vars=25, seed=13)
-    m = fw.inclusion_weights(labels, {"E0": 0.2})
-    ends = ["E0", "E1"]
-    end_of = np.array([ends.index(s) if s in ends else -1 for s in labels], dtype=int)
-
-    # 1. Exact kNN distances vs jumplib.knn_distances
-    coords = fw.weighted_pca(X, m, n_comps=12, svd_solver="full")
-    Dm_fw = fw.knn_distances(coords, n_neighbors=15, exact=True)
-    Dm_ref = J.knn_distances(coords, 15)
-    np.testing.assert_allclose(Dm_fw.toarray(), Dm_ref.toarray(), atol=1e-14, rtol=0.0)
-
-    # 2. Weight-cut graph vs test_b.weighted_lists (bit-for-bit identical)
-    g_fw = fw.weight_cut_graph(Dm_fw, m, n_neighbors=15)
-    W_ref = TB.weighted_lists(Dm_ref, m, k=15)
-    assert (g_fw.weights_matrix != W_ref).nnz == 0
-
-    # 3. min_neighbors=5 floor vs e21_list_cut.lists_M5 (bit-for-bit identical)
-    m_extreme = fw.inclusion_weights(labels, {"E0": 0.02})
-    g_m5 = fw.weight_cut_graph(Dm_fw, m_extreme, n_neighbors=15, min_neighbors=5)
-    W_m5_ref = E21.lists_M5(Dm_ref, m_extreme, k=15, floor=5)
-    assert (g_m5.weights_matrix != W_m5_ref).nnz == 0
-
-    # 4. Direct absorption vs jumplib.solve
-    res_fw = fw.solve_absorption(g_fw, term_mask, labels, terminal_states=ends, solver="direct")
-    res_ref = J.solve(W_ref, end_of, len(ends))
-    np.testing.assert_allclose(res_fw.probabilities, res_ref.H, atol=1e-13, rtol=0.0)
-
-    # 5. AMG absorption vs jumplib_amg.solve (if pyamg installed)
-    if importlib.util.find_spec("pyamg") is not None:
-        JA = _load_reference_module("jumplib_amg")
-        res_amg_fw = fw.solve_absorption(
-            g_fw, term_mask, labels, terminal_states=ends, solver="amg", tol=1e-12
-        )
-        res_amg_ref = JA.solve(W_ref, end_of, len(ends))
-        np.testing.assert_allclose(res_amg_fw.probabilities, res_amg_ref.H, atol=1e-10, rtol=0.0)

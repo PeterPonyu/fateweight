@@ -1,0 +1,54 @@
+name	dataset in the article	used as	accession
+circulating_cd34_pos	Circulating CD34+	new	CELLxGENE d9f3a82c-24bb-4277-b715-8ec92a33dd32
+retinal_organoid	Retinal organoid	new	CELLxGENE d71c6645-7ecb-4396-9c80-04d2749ab2e0
+mammary_gland	Mammary gland	new	CELLxGENE 12445b6d-4657-47d7-af4f-06f5a6bc6887
+ileum	Ileum	new	CELLxGENE 248cf7bf-508b-4c28-a2fd-cabe2ab956aa
+thymic_organoid	Thymic organoid	new	CELLxGENE 8d73847b-33e7-48f0-837f-e3e6579bf12d
+fetal_lung	Fetal lung	new	CELLxGENE e8a11a27-9c47-4673-b65d-11b9cd6065e1
+fetal_kidney	Fetal kidney	new	CELLxGENE 08073b32-d389-41f4-a4fd-616de76915ab
+zebrafish_blood	Zebrafish blood	new	CELLxGENE bda11068-8857-407d-b20f-36f0ef055ab6
+airway_culture	Airway culture	new	CELLxGENE c69fb6cd-fc4d-4216-85cb-8d80e7771786
+cerebellum	Cerebellum	new	CELLxGENE 72eb2332-b308-4014-8d25-95233a9aff1e
+cortex_slices	Cortex slices	new	CELLxGENE 4b83f213-b96b-4c87-a884-9b81faddb194
+blood_transplanted	Blood, transplanted	lineage tracing, full size; clonal, at most 12,000 cells	GSM4185643
+blood_cytokine_culture	Blood, cytokine culture	lineage tracing, full size; clonal, at most 12,000 cells	GSM4185644
+blood_lsk_culture	Blood, LSK culture	lineage tracing, full size; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
+reprogramming	Reprogramming	lineage tracing, full size; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
+ventral_midbrain	Ventral midbrain	lineage tracing, full size; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
+cord_blood	Cord blood	lineage tracing, full size; clonal, at most 12,000 cells	GSE276896
+blood_in_vitro	Blood, in vitro	atlas; clonal, at most 12,000 cells	GSM4185642
+reprogramming_2	Reprogramming 2	atlas; clonal, at most 12,000 cells	GSE99915
+human_lung	Human lung	atlas	GSE130148
+mouse_marrow_2	Mouse marrow 2	atlas; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
+cancer_persisters	Cancer persisters	atlas; clonal, at most 12,000 cells; sorted library	scLTdb doi:10.5281/zenodo.12176634
+zebrafish_brain	Zebrafish brain	atlas; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
+postnatal_forebrain	Postnatal forebrain	atlas; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
+brain_organoid	Brain organoid	atlas; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
+lung_tumour	Lung tumour	atlas	scLTdb doi:10.5281/zenodo.12176634
+mouse_marrow_1	Mouse marrow 1	atlas	scLTdb doi:10.5281/zenodo.12176634
+human_marrow	Human marrow	atlas	PRJEB37166
+pancreas	Pancreas	atlas	GSE132188
+lung_regeneration	Lung regeneration	atlas	GSE141259
+hippocampus	Hippocampus	atlas	GSE104323
+muscle	Muscle	atlas	GSE247719
+t_cells	T cells	atlas	GSE247719
+stem_cell_transplant	Stem-cell transplant	clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
+neural_culture_1	Neural culture 1	clonal, at most 12,000 cells	GSE207921, GSE221592
+neural_culture_2	Neural culture 2	clonal, at most 12,000 cells	GSE207921, GSE221592
+marrow_lin_neg	Marrow Lin-	sorted library	GSE117498
+marrow_cd34_pos	Marrow CD34+	sorted library	GSE117498
+mouse_marrow_kit_pos	Mouse marrow Kit+	sorted library	GSE89754
+fetal_liver_4	Fetal liver 4	sorted library	E-MTAB-7407
+fetal_liver_3	Fetal liver 3	sorted library	E-MTAB-7407
+fetal_liver_1	Fetal liver 1	sorted library	E-MTAB-7407
+fetal_liver_2	Fetal liver 2	sorted library	E-MTAB-7407
+crypt_lineage	Crypt lineage	sorted library	GSE152325
+fetal_marrow_1	Fetal marrow 1	sorted library	E-MTAB-9389
+fetal_marrow_2	Fetal marrow 2	sorted library	E-MTAB-9389
+fetal_marrow_3	Fetal marrow 3	sorted library	E-MTAB-9389
+fetal_marrow_4	Fetal marrow 4	sorted library	E-MTAB-9389
+fetal_marrow_5	Fetal marrow 5	sorted library	E-MTAB-9389
+fetal_marrow_6	Fetal marrow 6	sorted library	E-MTAB-9389
+fetal_marrow_7	Fetal marrow 7	sorted library	E-MTAB-9389
+index_sort_mep, index_sort_lmpp	Index-sorted marrow	index sort, two gates	GSE81682
+organogenesis	Organogenesis	large atlas	GSE119945

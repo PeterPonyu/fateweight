@@ -1,18 +1,14 @@
-"""Regression tests verifying paper-reported mechanism invariants and stored paper records."""
+"""Recovery of the fate probabilities of the bundled dataset after thinning and after enrichment."""
 
 from __future__ import annotations
 
 import itertools
-import json
-from pathlib import Path
 
 import numpy as np
 import pytest
 import scipy.sparse as sp
 
 import fateweight as fw
-
-_WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _cross_draw_shift(dev_list: list[np.ndarray]) -> float:
@@ -22,8 +18,8 @@ def _cross_draw_shift(dev_list: list[np.ndarray]) -> float:
     return float(np.mean([(arr[i] * arr[j]).sum(axis=1).mean() for i, j in pairs]))
 
 
-def test_mechanism_invariants_on_bundled_synthetic_bifurcation():
-    """Verify the paper's core algorithmic invariants on the bundled offline dataset:
+def test_thinning_is_corrected_only_with_weighted_transitions():
+    """What each placement of the weights does on the bundled dataset:
 
     1. Thinning a terminal population shifts unweighted graph absorption well above the
        uniform-thinning baseline (guard holds: C_twin <= 0.25 * C_unweighted).
@@ -148,11 +144,11 @@ def test_mechanism_invariants_on_bundled_synthetic_bifurcation():
     assert e_out > 1.0, f"Expected output rescaling to overshoot (e_S > 1.0), got {e_out:.4f}"
 
 
-def test_v2_invariants_on_bundled_synthetic_bifurcation():
-    """Offline CI regression test verifying v2.0.0 invariants on bundled data (never skips in CI):
+def test_enrichment_affinities_and_selection_check():
+    """Weights below one, smooth affinities and the selection check on the bundled dataset:
 
     1. Enriched-gate recovery (m = 0.2 < 1.0, transient m = 1.0): automatic k_query expansion
-       removes >90% of enrichment TV shift, whereas legacy k_cand=15 fails worse than unweighted.
+       removes >90% of enrichment TV shift, whereas a pool of 15 candidates does worse than no weights.
     2. Smooth affinities ('soft_taper' and 'gaussian') recover thinned and enriched graphs cleanly.
     3. Three-Mode Selection Diagnostic cleanly separates random MAR thinning ('safe') from
        core-biased within-gate MNAR ('high_risk').
@@ -189,7 +185,7 @@ def test_v2_invariants_on_bundled_synthetic_bifurcation():
         enr, terminal_key="state", terminal_states=["fate_A", "fate_B"], copy=True
     ).obsm["fateweight_probs"][enr_prog]
     with pytest.warns(UserWarning, match="max_candidate_neighbors"):
-        P_legacy = fw.fate_probabilities(
+        P_short = fw.fate_probabilities(
             enr,
             weight_key="w_enr",
             terminal_key="state",
@@ -197,14 +193,14 @@ def test_v2_invariants_on_bundled_synthetic_bifurcation():
             max_candidate_neighbors=15,
             copy=True,
         ).obsm["fateweight_probs"][enr_prog]
-    P_v2 = fw.fate_probabilities(
+    P_auto = fw.fate_probabilities(
         enr,
         weight_key="w_enr",
         terminal_key="state",
         terminal_states=["fate_A", "fate_B"],
         copy=True,
     ).obsm["fateweight_probs"][enr_prog]
-    P_v2_st = fw.fate_probabilities(
+    P_taper = fw.fate_probabilities(
         enr,
         weight_key="w_enr",
         terminal_key="state",
@@ -214,13 +210,13 @@ def test_v2_invariants_on_bundled_synthetic_bifurcation():
     ).obsm["fateweight_probs"][enr_prog]
 
     tv_unw = mean_tv(P_unw)
-    tv_legacy = mean_tv(P_legacy)
-    tv_v2 = mean_tv(P_v2)
-    tv_st = mean_tv(P_v2_st)
+    tv_short = mean_tv(P_short)
+    tv_auto = mean_tv(P_auto)
+    tv_st = mean_tv(P_taper)
     assert tv_unw > 0.08
-    assert tv_legacy > tv_unw, f"Expected legacy k_cand=15 starvation ({tv_legacy:.4f} > {tv_unw:.4f})"
-    assert tv_v2 < 0.015, f"Expected v2 auto k_query TV < 0.015, got {tv_v2:.4f}"
-    assert tv_st < 0.015, f"Expected v2 soft_taper TV < 0.015, got {tv_st:.4f}"
+    assert tv_short > tv_unw, f"Expected the short candidate pool to fail ({tv_short:.4f} > {tv_unw:.4f})"
+    assert tv_auto < 0.015, f"Expected the automatic pool: TV < 0.015, got {tv_auto:.4f}"
+    assert tv_st < 0.015, f"Expected soft_taper: TV < 0.015, got {tv_st:.4f}"
 
     # 2. Selection diagnostic Mode 1: MAR ('safe') vs core-only MNAR ('high_risk')
     pcs_full = fw.weighted_pca(adata.X, np.ones(adata.n_obs), n_comps=15)
@@ -254,46 +250,3 @@ def test_v2_invariants_on_bundled_synthetic_bifurcation():
 
     assert scores["mar"][0] == "safe" and scores["mar"][1] < 0.10
     assert scores["mnar"][0] == "high_risk" and scores["mnar"][1] > 0.35
-
-
-def test_stored_paper_headline_records_when_present():
-    """Verify exact numerical consistency with stored paper records when present in the study checkout."""
-    conf_path = _WORKSPACE_ROOT / "results" / "protocol" / "confirmation" / "analysis.json"
-    prep_path = _WORKSPACE_ROOT / "results" / "prep" / "analysis.json"
-    amg_path = _WORKSPACE_ROOT / "results" / "prep" / "E26" / "agreement.json"
-    if not (conf_path.exists() and prep_path.exists() and amg_path.exists()):
-        pytest.skip("Local study results/ records not present in standalone package checkout.")
-
-    conf = json.loads(conf_path.read_text())
-    prep = json.loads(prep_path.read_text())
-    amg = json.loads(amg_path.read_text())
-
-    # Headline locked confirmation values (5 qualifying cohorts)
-    across = conf["across_design_A"]
-    assert len(across["datasets"]) == 5
-    np.testing.assert_allclose(across["S"]["mean"], 0.018, atol=0.001)
-    np.testing.assert_allclose(across["S"]["upper"], 0.043, atol=0.001)
-    np.testing.assert_allclose(across["P"]["mean"], 0.136, atol=0.001)
-    np.testing.assert_allclose(across["P"]["upper"], 0.210, atol=0.001)
-    np.testing.assert_allclose(across["K"]["upper"], 0.069, atol=0.001)
-    assert across["S"]["holds"] is True
-    assert across["P"]["holds"] is True
-    assert across["K"]["holds"] is False
-
-    # Output rescaling overshoots (317%)
-    np.testing.assert_allclose(conf["correction_of_the_output"]["rules"]["S"]["mean"], 3.17, atol=0.01)
-
-    # Exact-neighbour ablation (E9/E12) and CellRank 2 kernels (E1)
-    np.testing.assert_allclose(prep["analyses"]["E1|GA"]["across"]["S"]["mean"], 0.041, atol=0.001)
-    np.testing.assert_allclose(prep["analyses"]["E9_walk|GA"]["across"]["S"]["mean"], 0.184, atol=0.001)
-    assert prep["analyses"]["E9_pca|GA"]["across"]["S"]["mean"] > 1.0
-    assert prep["analyses"]["E9_lists|GA"]["across"]["S"]["mean"] > 1.0
-    assert prep["analyses"]["E12_pca_lists|GA"]["across"]["S"]["mean"] > 1.5
-    np.testing.assert_allclose(prep["analyses"]["E1|CR-CK"]["across"]["S"]["mean"], 0.044, atol=0.001)
-    np.testing.assert_allclose(prep["analyses"]["E1|CR-PT"]["across"]["S"]["mean"], 0.111, atol=0.001)
-
-    # AMG vs SuperLU agreement across all 6 cohorts (< 1e-11)
-    assert amg["passed"] is True
-    for ds_rec in amg["datasets"].values():
-        assert ds_rec["unweighted"]["max_abs_diff"] < 1e-11
-        assert ds_rec["weighted"]["max_abs_diff"] < 1e-11

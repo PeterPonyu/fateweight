@@ -152,9 +152,9 @@ def test_weights_from_gate_proportions_max1_invariants_and_sequence_vs_mapping()
 
 
 def test_weights_from_gate_proportions_mean1_and_ungated_nodes():
-    # Watermelon-like setup: ungated early cells (-1 / None / NaN) + 3 sorted gates
+    # ungated early cells (-1 / None / NaN) and three sorted gates
     gate_int = np.array([-1, -1, -1, 0, 0, 1, 1, 1, 2], dtype=np.int32)
-    props_seq = [8320, 1949, 1276]
+    props_seq = [71.7, 11.0, 16.8]
     w_mean1 = weights_from_gate_proportions(gate_int, props_seq, anchor="mean1")
     w_max1 = weights_from_gate_proportions(gate_int, props_seq, anchor="max1")
 
@@ -173,7 +173,7 @@ def test_weights_from_gate_proportions_mean1_and_ungated_nodes():
 
     # None / NaN ungated labels in Python list, pandas Series, and Categorical match integer -1
     gate_str = [None, np.nan, None, "high", "high", "med", "med", "med", "low"]
-    props_map = {"high": 8320.0, "med": 1949.0, "low": 1276.0}
+    props_map = {"high": 71.7, "med": 11.0, "low": 16.8}
     w_list = weights_from_gate_proportions(gate_str, props_map, anchor="max1")
     w_ser = weights_from_gate_proportions(pd.Series(gate_str), props_map, anchor="max1")
     w_cat = weights_from_gate_proportions(

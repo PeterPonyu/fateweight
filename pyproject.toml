@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fateweight"
-version = "2.0.0"
+version = "2.1.0"
 description = "Inverse-probability weighted graph absorption for cell-fate prediction under selective sampling"
 readme = "README.md"
 license = "MIT"
@@ -87,3 +87,6 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"analysis/*" = ["E402", "E702", "E731", "E741", "F841"]

@@ -90,12 +90,12 @@ Across 6 independent 20%-thinning draws on this bundled dataset (compared agains
 
 | Estimator | Mean TV from Unthinned | Residual Shift $e_S$ | Behavior |
 |---|---:|---:|---|
-| Unweighted graph absorption | `0.1172` | `1.000` (reference) | Strong downward shift away from thinned fate |
-| Uniform thinning baseline | `0.0247` | `0.000` (floor) | Sampling noise floor at matched sample size |
-| **`fateweight` (PCA + lists + transitions)** | **`0.0342`** | **`-0.029`** | Removes virtually all excess thinning shift ($e_S \ll 0.25$) |
-| Weighted transitions only | `0.0812` | `0.431` | Removes over half the shift; less accurate than full `fateweight` |
-| Weighted PCA + lists only (unweighted walk) | `0.1886` | `2.599` | Fails completely — weights must enter transition probabilities |
-| Naive output rescaling (`P[:, A] /= f`) | `0.2419` | `4.033` | Severely overshoots in the opposite direction |
+| Unweighted graph absorption | `0.1172` | `1.000` (reference) | Shifted away from the thinned fate |
+| Uniform thinning baseline | `0.0247` | `0.000` (floor) | Same number of cells, no shift |
+| **`fateweight` (PCA + lists + transitions)** | **`0.0342`** | **`-0.029`** | Removes the shift |
+| Weighted transitions only | `0.0812` | `0.431` | Removes over half of the shift |
+| Weighted PCA + lists only (unweighted walk) | `0.1886` | `2.599` | Does not remove the shift: the transitions need the weights |
+| Naive output rescaling (`P[:, A] /= f`) | `0.2419` | `4.033` | Overshoots |
 
 ### 1.3 Extreme thinning and the `min_neighbors` guard
 
@@ -124,9 +124,7 @@ w = fw.inclusion_weights(thinned.obs["state"], {"fate_A": 0.2})
 # Weighted ConnectivityKernel (returns a CellRank PrecomputedKernel)
 ck = fw.weighted_connectivity_kernel(thinned, w, n_comps=50, n_neighbors=15)
 
-# Weighted PseudotimeKernel (default use_weighted_dpt=False uses weighted-PCA
-# Coifman-Lafon diffusion pseudotime without design-weighting the diffusion operator,
-# avoiding boundary-ordering noise; pass use_weighted_dpt=True only for ablation)
+# Weighted PseudotimeKernel
 pk = fw.weighted_pseudotime_kernel(
     thinned,
     w,
@@ -135,7 +133,7 @@ pk = fw.weighted_pseudotime_kernel(
     n_neighbors=15,
 )
 
-# Pass directly into CellRank 2 GPCCA
+# Pass it to CellRank 2's estimator
 estimator = cr.estimators.GPCCA(ck)
 names = thinned.obs_names.to_numpy()
 estimator.set_terminal_states({
@@ -144,6 +142,8 @@ estimator.set_terminal_states({
 })
 estimator.compute_fate_probabilities(solver="direct", use_petsc=False)
 ```
+
+In the paper's tests on full-size datasets, weights in the transitions of this connectivity kernel removed most of the shift when one population was thinned and 15 neighbours were used (with unweighted components, `recompute_pca=False`), but not with 60 neighbours or after sorts of several populations. For sorted samples, `fw.fate_probabilities` is the tested choice.
 
 ### 1.5 Selection-regime diagnostic (`diagnose_selection`), smooth kernels, and enriched gates (`m < 1`)
 
@@ -172,7 +172,7 @@ When a terminal gate is **enriched** rather than thinned (`m < 1.0`, e.g., FACS 
 
 ## Part 2: Public CellTag-multi iEP Reprogramming Cohort
 
-The CellTag-multi fibroblast-to-induced endoderm progenitor (iEP) reprogramming dataset (Jindal *et al.*, 2024; public archive via scLTdb `doi:10.5281/zenodo.12176634`, see [`DATA_RECORD.md`](../DATA_RECORD.md)) has two terminal states (`"reprogramming"` and `"dead-end"`).
+The CellTag-multi fibroblast-to-induced endoderm progenitor (iEP) reprogramming dataset (Jindal *et al.*, 2024; public archive via scLTdb `doi:10.5281/zenodo.12176634`, listed in [`analysis/datasets.tsv`](../analysis/datasets.tsv)) has two terminal states (`"reprogramming"` and `"dead-end"`).
 
 ### 2.1 Workflow on log-normalized highly variable genes
 

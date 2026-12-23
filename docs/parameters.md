@@ -1,8 +1,8 @@
 # `fateweight` Complete Parameter Reference
 
-This reference documents every public function, return dataclass, and every positional and optional parameter in `fateweight` (`v2.0.0`), including types, default values, valid ranges, and exact mathematical behavior.
+This reference documents every public function, return dataclass, and every positional and optional parameter in `fateweight` (`v2.1.0`), including types, default values, valid ranges, and exact mathematical behavior.
 
-Defaults match the paper's locked algorithm: **50 weighted principal components** (`n_comps=50`), **15 nearest neighbours** (`n_neighbors=15`, exact search), **weight-cut neighbour lists** accumulating neighbour weights to `k - 1 = 14`, **binary OR symmetrization** (`symmetrize="or"`), and **weighted transitions** $W_{ij} = A_{ij} m_j$.
+The defaults are the settings of the paper: **50 weighted principal components** (`n_comps=50`), **15 nearest neighbours** (`n_neighbors=15`, exact search), **weight-cut neighbour lists** accumulating neighbour weights to `k - 1 = 14`, **binary OR symmetrization** (`symmetrize="or"`), and **weighted transitions** $W_{ij} = A_{ij} m_j$.
 
 ---
 
@@ -66,8 +66,8 @@ Runs the complete four-stage pipeline (`inclusion_weights` -> `weighted_pca` -> 
 | `metric` | `str` | `"euclidean"` | Any metric supported by scikit-learn / Scanpy | Pairwise distance metric in embedding space. |
 | `exact` | `bool` | `True` | `True` or `False` | `True` uses deterministic exact search (`sklearn.neighbors.NearestNeighbors`); `False` uses Scanpy's approximate neighbour search (`scanpy.pp.neighbors`). |
 | `min_neighbors` | `int \| None` | `None` | `None` or `1 <= min_neighbors <= n_neighbors - 1` | Optional lower bound on the number of distinct positive-distance neighbours kept per cell before symmetrization (e.g., `5` guards against extreme weights $m_j > k - 1$ collapsing lists to a single cell). |
-| `affinity` | `str` | `"binary"` | `"binary"`, `"soft_taper"`, `"gaussian"` | Edge kernel inside each weight-cut neighbourhood: `"binary"` (0/1 locked default), `"soft_taper"` (continuous fractional boundary cut reducing near-tie jumps 2.2×), or `"gaussian"` (continuous Gaussian affinity). |
-| `symmetrize` | `str` | `"or"` | `"or"`, `"mutual"`, `"none"` | Adjacency symmetrization rule: `"or"` forms union (paper default); `"mutual"` keeps mutual edges only; `"none"` keeps directed lists. |
+| `affinity` | `str` | `"binary"` | `"binary"`, `"soft_taper"`, `"gaussian"` | Edge kernel inside each weight-cut neighbourhood: `"binary"` (0/1, default), `"soft_taper"` (continuous fractional boundary cut reducing near-tie jumps 2.2×), or `"gaussian"` (continuous Gaussian affinity). |
+| `symmetrize` | `str` | `"or"` | `"or"`, `"mutual"`, `"none"` | Adjacency symmetrization rule: `"or"` forms union (default); `"mutual"` keeps mutual edges only; `"none"` keeps directed lists. |
 | `max_candidate_neighbors` | `int` | `256` | Integer `>= n_neighbors` | Upper bound on automatically expanded neighbour queries when `min(weights) < 1.0` (e.g., FACS enrichment or stage-mass-conserved weights) so cumulative weight reaches `n_neighbors - 1`. |
 | `solver` | `str` | `"auto"` | `"auto"`, `"direct"`, `"amg"` | Linear solver for the grounded Laplacian. `"auto"` uses direct SuperLU below `amg_threshold` transient cells and smoothed-aggregation AMG-CG at or above `amg_threshold` (if `pyamg` is installed and the walk is reversible). |
 | `amg_threshold` | `int` | `50000` | Integer `>= 0` | Transient-cell count at which `solver="auto"` switches to AMG-CG. |
@@ -123,6 +123,10 @@ Computes anchored per-cell inverse-probability weights for multi-gate FACS datas
 - `anchor="max1"` (default): $m_g = r_g / \max_h r_h \in (0, 1]$, matching the exact proportional-native inclusion fraction $N_{\text{prop}} \pi_g / n_g$ and local weight-cut k-NN bandwidth.
 - `anchor="mean1"`: $m_g = r_g = \pi_g / \hat{\pi}_g$, conserving mean weight `1.0` across gated cells.
 - `anchor="progenitor"`: scales gated weights so `mean(m[progenitor_mask]) == 1.0`.
+
+**Use `anchor="mean1"` when several populations were sorted.** The scale of the weights sets the length of the neighbour lists. In the paper's tests on simulated sorts of whole tissues, weights with mean 1 left 9% of the shift with 15 neighbours and 16% with 60. With the default scale 60% and 126% were left.
+
+The native proportions can also be counted in an unsorted sample of the same tissue.
 
 Cells marked `-1` or `None` / `NaN` in `gate_ids` represent ungated stages (e.g., unsorted early timepoints) and receive weight `1.0`.
 
