@@ -1,0 +1,419 @@
+{
+ "circulating_cd34_pos": {
+  "label": "cell state",
+  "ends": {
+   "erythroid precursor": [
+    "ERYP"
+   ],
+   "basophil/eosinophil/mast precursor": [
+    "BEMP"
+   ],
+   "megakaryocyte precursor": [
+    "MKP"
+   ],
+   "monocyte": [
+    "Monocyte"
+   ],
+   "dendritic cell": [
+    "DC"
+   ],
+   "B cell": [
+    "B"
+   ],
+   "NK/T cell": [
+    "NK/T"
+   ]
+  },
+  "transient": [
+   "HSC_MPP",
+   "MEBEMP-L",
+   "CLP",
+   "NKTDP",
+   "GMP-L",
+   "pro-B?",
+   "pre-B?",
+   "high_MPP_sig_ERYP"
+  ],
+  "drop": [
+   "unassigned",
+   "Endothel",
+   "Doublet",
+   "plasmablast",
+   "mregDC",
+   "<missing>"
+  ]
+ },
+ "retinal_organoid": {
+  "label": "cluster",
+  "ends": {
+   "retinal ganglion cell": [
+    "RGC1",
+    "RGC2",
+    "RGC3"
+   ],
+   "cone": [
+    "Cones"
+   ],
+   "interneuron": [
+    "Interneurons"
+   ],
+   "pigment epithelium": [
+    "RPE"
+   ]
+  },
+  "transient": [
+   "RPC1",
+   "RPC2",
+   "RPC3",
+   "RPC4",
+   "RPC5",
+   "RPC6",
+   "RPC7",
+   "RPC8",
+   "RPC9",
+   "RPC10",
+   "RPC11",
+   "RPC12",
+   "RPC13",
+   "RPC14",
+   "RPC15"
+  ],
+  "drop": [
+   "Singletons",
+   "Lens",
+   "<missing>"
+  ]
+ },
+ "ileum": {
+  "label": "CellType",
+  "ends": {
+   "enterocyte": [
+    "Enterocyte"
+   ],
+   "goblet cell": [
+    "Goblet"
+   ],
+   "Paneth-like cell": [
+    "Paneth-like"
+   ],
+   "enteroendocrine cell": [
+    "Enteriendocrine"
+   ]
+  },
+  "transient": [
+   "Progenitor",
+   "TA",
+   "Stem Cell"
+  ],
+  "drop": [
+   "<missing>"
+  ]
+ },
+ "zebrafish_blood": {
+  "label": "annotation",
+  "ends": {
+   "erythroblast": [
+    "erythroblast"
+   ],
+   "macrophage": [
+    "macrophage"
+   ],
+   "neutrophil": [
+    "neutrophil"
+   ],
+   "microglia": [
+    "microglia"
+   ],
+   "innate lymphoid cell": [
+    "innate-lymphoid-cell"
+   ],
+   "thymocyte": [
+    "thymocyte"
+   ]
+  },
+  "transient": [
+   "hematopoietic_stem_and_progenitor_HSPC",
+   "non_specific_hematopoietic",
+   "macrophage_immature"
+  ],
+  "drop": [
+   "<missing>"
+  ]
+ },
+ "cortex_slices": {
+  "label": "Subclass",
+  "ends": {
+   "deep-layer glutamatergic neuron": [
+    "Neurons - glutamatergic deep layer"
+   ],
+   "upper-layer glutamatergic neuron": [
+    "Neurons - glutamatergic upper layer"
+   ],
+   "GABAergic neuron": [
+    "Neurons - GABAergic"
+   ],
+   "Cajal-Retzius neuron": [
+    "Neurons - Cajal-Retzius"
+   ],
+   "oligodendrocyte precursor": [
+    "OPCs"
+   ],
+   "microglia": [
+    "Microglia"
+   ],
+   "erythrocyte": [
+    "Erythrocytes"
+   ]
+  },
+  "transient": [
+   "Glioblasts",
+   "Neuroblasts",
+   "Radial glia",
+   "Dual Neuro-ChP epithelial progenitors"
+  ],
+  "drop": [
+   "Doublets",
+   "<missing>"
+  ]
+ },
+ "thymic_organoid": {
+  "label": "annotation",
+  "ends": {
+   "T cell": [
+    "SP_T"
+   ],
+   "NK cell": [
+    "NK"
+   ],
+   "erythroid cell": [
+    "ERY"
+   ],
+   "group 3 innate lymphoid cell": [
+    "ILC3"
+   ],
+   "mast cell": [
+    "MAST CELL"
+   ]
+  },
+  "transient": [
+   "DN/DP",
+   "ABT(ENTRY)"
+  ],
+  "drop": [
+   "HIGH_MITO",
+   "<missing>"
+  ]
+ },
+ "fetal_kidney": {
+  "label": "author_cell_type",
+  "ends": {
+   "proximal tubule": [
+    "Proximal tubule"
+   ],
+   "podocyte": [
+    "Podocyte"
+   ],
+   "loop of Henle": [
+    "Loop of Henle"
+   ],
+   "connecting tubule/principal cell": [
+    "CNT/PC - proximal UB"
+   ],
+   "pelvic epithelium": [
+    "Pelvic epithelium - distal UB"
+   ]
+  },
+  "transient": [
+   "Cap mesenchyme",
+   "Proliferating cap mesenchyme",
+   "Medial S shaped body",
+   "Proliferating distal renal vesicle",
+   "Proximal S shaped body",
+   "Distal S shaped body",
+   "Distal renal vesicle",
+   "Proximal UB",
+   "Proximal renal vesicle"
+  ],
+  "drop": [
+   "<missing>"
+  ]
+ },
+ "fetal_lung": {
+  "label": "new_celltype",
+  "ends": {
+   "alveolar type 2 cell": [
+    "AT2"
+   ],
+   "alveolar type 1 cell": [
+    "AT1"
+   ],
+   "club cell": [
+    "Club"
+   ],
+   "neuroendocrine cell": [
+    "Pulmonary neuroendocrine",
+    "GHRL+ neuroendocrine"
+   ],
+   "basal cell": [
+    "Mid basal",
+    "Late basal",
+    "Proximal basal",
+    "SMG basal"
+   ],
+   "proximal secretory cell": [
+    "Proximal secretory 1",
+    "Proximal secretory 2",
+    "Proximal secretory 3"
+   ],
+   "squamous cell": [
+    "Squamous"
+   ],
+   "submucosal gland cell": [
+    "SMG"
+   ]
+  },
+  "transient": [
+   "Early tip",
+   "Mid tip",
+   "Late tip",
+   "Early stalk",
+   "Mid stalk",
+   "Late stalk",
+   "Early airway progenitor",
+   "Mid airway progenitor",
+   "Late airway progenitor",
+   "GHRL+ NE precursor",
+   "Pulmonary NE precursor",
+   "Interm NE",
+   "Proximal secretory progenitors",
+   "MUC5AC+ ASCL1+ progenitor"
+  ],
+  "drop": [
+   "<missing>"
+  ]
+ },
+ "airway_culture": {
+  "label": "celltype_l1",
+  "ends": {
+   "secretory cell": [
+    "Secretory"
+   ],
+   "goblet cell": [
+    "Goblet"
+   ],
+   "multiciliated cell": [
+    "Multiciliated"
+   ],
+   "squamous cell": [
+    "Squamous"
+   ]
+  },
+  "transient": [
+   "Basal",
+   "Cycling Basal",
+   "Suprabasal",
+   "Deuterosomal"
+  ],
+  "drop": [
+   "Rare cells",
+   "<missing>"
+  ]
+ },
+ "mammary_gland": {
+  "label": "publication_annotation_level0",
+  "ends": {
+   "myoepithelial cell": [
+    "Myo"
+   ],
+   "hormone-sensing cell": [
+    "Hsd"
+   ],
+   "alveolar cell": [
+    "Avd"
+   ]
+  },
+  "transient": [
+   "Lp",
+   "Hsp",
+   "Avp",
+   "Bsl"
+  ],
+  "drop": [
+   "n/a",
+   "Prc",
+   "<missing>"
+  ]
+ },
+ "cerebellum": {
+  "label": "dev_state",
+  "ends": {
+   "granule cell": [
+    "GC_defined"
+   ],
+   "Purkinje cell": [
+    "Purkinje_defined",
+    "Purkinje_maturing"
+   ],
+   "interneuron": [
+    "interneuron_defined"
+   ],
+   "GABAergic deep-nuclei neuron": [
+    "GABA_DN_defined"
+   ],
+   "glutamatergic deep-nuclei neuron": [
+    "glut_DN_defined"
+   ],
+   "isthmic neuron": [
+    "isth_N_defined"
+   ],
+   "parabrachial neuron": [
+    "parabrachial"
+   ],
+   "unipolar brush cell": [
+    "UBC_defined"
+   ],
+   "oligodendrocyte": [
+    "oligodendrocyte"
+   ],
+   "astrocyte": [
+    "astrocyte"
+   ],
+   "noradrenergic neuron": [
+    "noradrenergic"
+   ],
+   "ependymal cell": [
+    "ependymal"
+   ]
+  },
+  "transient": [
+   "progenitor",
+   "GCP",
+   "GCP/UBCP",
+   "GC/UBC_diff",
+   "GC_diff_1",
+   "GC_diff_2",
+   "Purkinje_diff",
+   "VZ_neuroblast_1",
+   "VZ_neuroblast_2",
+   "VZ_neuroblast_3",
+   "NTZ_neuroblast_1",
+   "NTZ_neuroblast_2",
+   "NTZ_neuroblast_3",
+   "interneuron_diff",
+   "isth_N_diff",
+   "UBC_diff",
+   "glioblast",
+   "oligo_progenitor"
+  ],
+  "drop": [
+   "<missing>",
+   "MBO",
+   "neural_crest_progenitor",
+   "motorneuron",
+   "meningeal",
+   "immune",
+   "mural/endoth",
+   "erythroid"
+  ]
+ }
+}
