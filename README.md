@@ -110,7 +110,7 @@ For a sorted sample:
 - **Weight every sorted population**, progenitors included, not only the terminal ones. `inclusion_fractions` takes any population of `group_key`.
 - **Use longer neighbour lists**: `n_neighbors=60`. With the default of 15 the weights lower the error too, but after a very uneven sort some cells may keep no path to a terminal population.
 - **The recorded fractions need not be exact.** In the paper's tests the correction still worked when they were off by a factor of 1.25 in either direction.
-- Weights cannot repair a sort that favoured some cell states within a gate, and they do not bring back marker genes of a population of which few cells were kept.
+- **What the weights restore:** the share of each population in the components, the neighbour lists and the walk. They work on whole populations, so check with `fw.diagnose_selection` that the sort kept the cell states within each gate evenly. Marker genes come from the cells that were kept: a population needs enough of them to show its markers.
 
 Other settings:
 
