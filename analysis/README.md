@@ -26,6 +26,7 @@ The scripts behind the results of the paper. The records they write are on Figsh
 | `engine_sorted.py` | The same steps in the version used for the physically sorted libraries, with a solver that reports its scaling. |
 | `fate_readings.py` | Most likely fate of every scored cell in two sorted libraries, with and without weights. |
 | `fate_readings_all.py` | Share of fate readings changed by weighting and by list length in 16 sorted libraries. |
+| `figure1_example.py` | The real example of Figure 1: human retinal organoids after a sort that keeps 20% of the ganglion cells, without and with weights. |
 | `genes_components.py` | Variable genes chosen on each sample, and 20 or 100 principal components in place of 50. |
 | `genes_components_analysis.py` | Residual shift, noise cost and ratios of the total error for the choice of genes and components. |
 | `genes_components_prepare.py` | The new datasets with all their detected genes, so that a sample can choose its own variable genes. |
