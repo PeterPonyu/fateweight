@@ -12,7 +12,7 @@ import fateweight as fw
 
 
 def test_version_and_defaults():
-    assert fw.__version__ == "2.1.0"
+    assert fw.__version__ == "2.2.0"
     sig_abs = inspect.signature(fw.solve_absorption)
     assert sig_abs.parameters["tol"].default == 1e-12
     assert sig_abs.parameters["maxiter"].default == 5000

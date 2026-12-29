@@ -1,7 +1,7 @@
 # fateweight
 
 [![CI](https://github.com/PeterPonyu/fateweight/actions/workflows/ci.yml/badge.svg)](https://github.com/PeterPonyu/fateweight/actions/workflows/ci.yml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25564096.svg)](https://doi.org/10.5281/zenodo.25564096)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24774348.svg)](https://doi.org/10.5281/zenodo.24774348)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 `fateweight` corrects cell-fate probabilities when some cell populations were under-sampled.
@@ -22,7 +22,7 @@ source fateweight-env/bin/activate      # on Windows: fateweight-env\Scripts\act
 # 2. Install fateweight from GitHub
 pip install "git+https://github.com/PeterPonyu/fateweight.git"
 
-# 3. Check the installation (prints 2.1.0)
+# 3. Check the installation (prints 2.2.0)
 python -c "import fateweight; print(fateweight.__version__)"
 ```
 
@@ -36,10 +36,10 @@ Optional extras, installed the same way:
 | `cellrank` | `cellrank`, for weighted CellRank 2 kernels | `pip install "fateweight[cellrank] @ git+https://github.com/PeterPonyu/fateweight.git"` |
 | `all` | Both, plus plotting and test tools | `pip install "fateweight[all] @ git+https://github.com/PeterPonyu/fateweight.git"` |
 
-Release v2.1.0 is archived on Zenodo ([doi:10.5281/zenodo.25564096](https://doi.org/10.5281/zenodo.25564096)). To install exactly that release:
+Every release is archived on Zenodo ([doi:10.5281/zenodo.24774348](https://doi.org/10.5281/zenodo.24774348)). To install exactly release 2.2.0:
 
 ```bash
-pip install "git+https://github.com/PeterPonyu/fateweight.git@v2.1.0"
+pip install "git+https://github.com/PeterPonyu/fateweight.git@v2.2.0"
 ```
 
 ## Quick start
@@ -157,7 +157,7 @@ Tests that need CellRank are skipped when the `cellrank` extra is not installed.
 
 ## Citation
 
-Please cite the archived software: Fu Z. *fateweight* v2.1.0. Zenodo, [doi:10.5281/zenodo.25564096](https://doi.org/10.5281/zenodo.25564096). GitHub's "Cite this repository" button gives the same entry.
+Please cite the archived software: Fu Z. *fateweight* v2.2.0. Zenodo, [doi:10.5281/zenodo.24774348](https://doi.org/10.5281/zenodo.24774348). GitHub's "Cite this repository" button gives the same entry.
 
 Source data and records of the paper are on Figshare: [doi:10.6084/m9.figshare.35203708](https://doi.org/10.6084/m9.figshare.35203708).
 

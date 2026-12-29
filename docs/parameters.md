@@ -1,6 +1,6 @@
 # `fateweight` Complete Parameter Reference
 
-This reference documents every public function, return dataclass, and every positional and optional parameter in `fateweight` (`v2.1.0`), including types, default values, valid ranges, and exact mathematical behavior.
+This reference documents every public function, return dataclass, and every positional and optional parameter in `fateweight` (`v2.2.0`), including types, default values, valid ranges, and exact mathematical behavior.
 
 The defaults are the settings of the paper: **50 weighted principal components** (`n_comps=50`), **15 nearest neighbours** (`n_neighbors=15`, exact search), **weight-cut neighbour lists** accumulating neighbour weights to `k - 1 = 14`, **binary OR symmetrization** (`symmetrize="or"`), and **weighted transitions** $W_{ij} = A_{ij} m_j$.
 

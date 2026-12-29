@@ -11,7 +11,7 @@ sys.path.insert(0, str(HERE))
 import main_study_analysis as MAIN_A  # noqa: E402  (the shared rules' family rule)
 from corrections_60_contrast import paired  # noqa: E402  (the paired reading)
 
-COHORTS = ('blood_in_vitro', 'reprogramming_2', 'human_lung', 'mouse_marrow_2', 'cancer_persisters', 'zebrafish_brain', 'postnatal_forebrain', 'brain_organoid', 'lung_tumour', 'mouse_marrow_1', 'human_marrow', 'pancreas', 'lung_regeneration', 'hippocampus', 'muscle', 't_cells',)
+COHORTS = ('blood_in_vitro', 'reprogramming_2', 'human_lung', 'mouse_marrow_2', 'cancer_persisters', 'zebrafish_brain', 'postnatal_forebrain', 'brain_organoid', 'lung_tumor', 'mouse_marrow_1', 'human_marrow', 'pancreas', 'lung_regeneration', 'hippocampus', 'muscle', 't_cells',)
 LEAVE_OUT = 'human_marrow'
 
 

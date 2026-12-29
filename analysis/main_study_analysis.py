@@ -17,7 +17,7 @@ RULE_P_UPPER = 1.0
 COUNT_SHARE = 2.0 / 3.0
 READ_F = 0.2
 STRICT_BARS = dict(e_S_upper=0.10, q_upper=0.50)
-FAMILIES = dict(F=('blood_transplanted', 'blood_cytokine_culture', 'blood_lsk_culture', 'reprogramming', 'ventral_midbrain', 'cord_blood',), A=('blood_in_vitro', 'reprogramming_2', 'human_lung', 'mouse_marrow_2', 'cancer_persisters', 'zebrafish_brain', 'postnatal_forebrain', 'brain_organoid', 'lung_tumour', 'mouse_marrow_1', 'human_marrow', 'pancreas', 'lung_regeneration', 'hippocampus', 'muscle', 't_cells',))
+FAMILIES = dict(F=('blood_transplanted', 'blood_cytokine_culture', 'blood_lsk_culture', 'reprogramming', 'ventral_midbrain', 'cord_blood',), A=('blood_in_vitro', 'reprogramming_2', 'human_lung', 'mouse_marrow_2', 'cancer_persisters', 'zebrafish_brain', 'postnatal_forebrain', 'brain_organoid', 'lung_tumor', 'mouse_marrow_1', 'human_marrow', 'pancreas', 'lung_regeneration', 'hippocampus', 'muscle', 't_cells',))
 SOURCE = {'blood_transplanted': 'LARRY', 'blood_cytokine_culture': 'LARRY', 'blood_in_vitro': 'LARRY'}   # shared source (the shared rules); others are their own
 ARMS = (('twin', 'H_twin'), ('GA', 'H_ga'), ('GA-w', 'H_gaw'), ('GA-wn', 'H_gawn'))
 

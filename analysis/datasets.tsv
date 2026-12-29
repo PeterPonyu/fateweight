@@ -24,7 +24,7 @@ cancer_persisters	Cancer persisters	atlas; clonal, at most 12,000 cells; sorted 
 zebrafish_brain	Zebrafish brain	atlas; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
 postnatal_forebrain	Postnatal forebrain	atlas; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
 brain_organoid	Brain organoid	atlas; clonal, at most 12,000 cells	scLTdb doi:10.5281/zenodo.12176634
-lung_tumour	Lung tumour	atlas	scLTdb doi:10.5281/zenodo.12176634
+lung_tumor	Lung tumor	atlas	scLTdb doi:10.5281/zenodo.12176634
 mouse_marrow_1	Mouse marrow 1	atlas	scLTdb doi:10.5281/zenodo.12176634
 human_marrow	Human marrow	atlas	PRJEB37166
 pancreas	Pancreas	atlas	GSE132188

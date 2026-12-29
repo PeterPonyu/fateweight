@@ -30,6 +30,7 @@ The scripts behind the results of the paper. The records they write are on Figsh
 | `genes_components_analysis.py` | Residual shift, noise cost and ratios of the total error for the choice of genes and components. |
 | `genes_components_prepare.py` | The new datasets with all their detected genes, so that a sample can choose its own variable genes. |
 | `gpu_solver.py` | Exact neighbours, the symmetric system and the conjugate-gradient solver on a GPU. |
+| `graph_readings.py` | Functions shared by the two studies below: one graph, its walk, and the readings from it. |
 | `index_sort.py` | Simulated selection on recorded surface markers. |
 | `index_sort_analysis.py` | Residual shift for selection on recorded surface markers. |
 | `index_sort_prepare.py` | Prepares the index-sorted dataset and its recorded surface markers. |
@@ -47,10 +48,14 @@ The scripts behind the results of the paper. The records they write are on Figsh
 | `organogenesis_atlas.py` | Components, neighbours, matrix and walk on the organogenesis atlas. |
 | `organogenesis_thinned.py` | Thinned populations and whole sorts on the organogenesis atlas at full size, with the approximate and the exact search. |
 | `organogenesis_thinned_analysis.py` | Residual shift, noise cost, total error, neighbours found and running time on the organogenesis atlas. |
+| `other_readings.py` | Fate, entropy, steps, composition, expression and pseudotime on the samples of the whole sorts. |
+| `other_readings_analysis.py` | Share of the shift of every reading that remains with weights. |
 | `placement.py` | Weights in every subset of the components, the lists and the transitions, 15-cell lists. |
 | `placement_60.py` | Placement of the weights with 60-cell lists. |
 | `placement_60_ties.py` | Placement with 60-cell lists: effect of tied distances between duplicate cells in one dataset. |
 | `placement_analysis.py` | Residual shift of every placement and the effects of the components and of the lists. |
+| `planned_sorts.py` | The same number of sequenced cells without a sort and from sorts with chosen numbers per gate. |
+| `planned_sorts_analysis.py` | Errors of the rare and of all fates against unsorted cells, and the unsorted cells that a planned sort replaces. |
 | `progenitors.py` | Thinned progenitors on the atlas datasets, 15-cell lists. |
 | `progenitors_60.py` | Thinned progenitors with 60-cell lists. |
 | `progenitors_60_contrast.py` | Paired comparison of 60- and 15-cell lists for thinned progenitors. |

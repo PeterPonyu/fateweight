@@ -2,14 +2,14 @@ cff-version: 1.2.0
 message: "If you use fateweight, please cite the archived software."
 type: software
 title: "fateweight"
-abstract: "Inverse-probability weights in the cell graph restore fate probabilities after a cell population is thinned."
+abstract: "Inverse-probability weights in the cell graph let sorted single cells predict fates in the whole tissue."
 authors:
   - family-names: Fu
     given-names: Zeyu
     orcid: "https://orcid.org/0009-0001-8329-0108"
-version: 2.1.0
-doi: 10.5281/zenodo.25564096
-date-released: 2026-12-23
+version: 2.2.0
+doi: 10.5281/zenodo.24774348
+date-released: 2026-12-28
 license: MIT
 repository-code: "https://github.com/PeterPonyu/fateweight"
 keywords:
